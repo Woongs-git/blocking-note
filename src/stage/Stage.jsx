@@ -7,7 +7,7 @@ import { ZoomButtons } from "./StageZoom.jsx";
 import { pathOf, positionAt } from "../model/act.js";
 import { listenWheel } from "../common/wheel.js";
 import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/camera.js";
-import { endOf, membersOf, moversOf, overlaps } from "../model/flow.js";
+import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow.js";
 import { isTextField } from "../model/keys.js";
 import { distance, finishPath, isBehind, pointAlong, trimEnd } from "../model/path.js";
 import { boxPiece, fullPiece, isHandleBelow, movePiece, outlinePiece, readyPiece, resizePiece, sizeText, snapPoint, turnPiece } from "../model/piece.js";
@@ -18,11 +18,16 @@ const POINT_GAP = 0.1; // 길에 점을 찍는 간격(미터)
 const MISS = 0.3; // 가장자리를 살짝 벗어난 클릭까지는 무대로 봐 준다(미터)
 const CLOSE = 14; // 첫 꼭짓점에서 이만큼 가까이 누르면 모양을 닫는다(그림의 칸)
 const HANDLE = 44; // 대도구를 돌리는 손잡이가 나온 길이(그림의 칸)
-const EPS = 1e-6;
 const TOOL_GUIDE = { aim: "크게 볼 곳을 끌어서 네모로 감싸세요", hand: "끌면 무대가 옮겨져요. 다시 그리려면 손을 한 번 더 누르세요" };
 
+// 손이 빠르면 브라우저가 여러 번의 움직임을 하나로 묶는다. 묶인 것을 풀어 모두 읽는다
+function stepsOf(e) {
+  const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
+  return steps.length ? steps : [e];
+}
+
 export default function Stage({
-  show, act, now, selected, joined, pickedItem, pickedPiece, pushing, placing, playing, grid, gridSize, stepping, drawing, snap, backstage,
+  show, act, now, selected, joined, pickedItem, pickedPiece, pushing, playing, grid, gridSize, stepping, drawing, snap, backstage,
   onPick, onPickMany, onDraw, onPlace, onClickFloor, onClickOutside, onPickPiece, onJoinPiece, onPushPiece, onChangePiece, onDrawPiece, onStopDrawing, onDragText, onToggleGrid, onGridSize, onToggleBackstage, children,
 }) {
   const { stage } = show;
@@ -30,6 +35,7 @@ export default function Stage({
   const seen = { ...stage, depth: stage.depth + back }; // 화면에 담을 크기
   const svgRef = useRef(null);
   const gesture = useRef(null); // 누르고 있는 동안의 정보. 화면을 다시 그리지 않아도 바로 바뀐다
+  const [placing, setPlacing] = useState(false); // 시작 자리로 끄는 중인지. 그동안 길을 감춘다
   const [draft, setDraft] = useState(null); // 그리는 중인 길 { [personId]: path }
   const [pieceDraft, setPieceDraft] = useState(null); // 옮기거나 고치는 중인 대도구 { id, 바뀌는 것 }
   const [sketch, setSketch] = useState(null); // 끌어서 그리는 중인 대도구 { piece } 또는 { line }
@@ -166,7 +172,7 @@ export default function Stage({
     svgRef.current.setPointerCapture(e.pointerId); // 점을 벗어나도 계속 따라오게
     // 고른 사람 중 하나를 잡으면 모두 함께, 고르지 않은 사람을 잡으면 그 사람만 움직인다
     const piece = handle ? pickedPiece : act.setPieces.find((p) => p.id === pieceId);
-    const push = piece && !handle && !placing && piece.id === pushing; // 자리를 바꾸는 대신 움직이는 길을 그린다
+    const push = piece && !handle && !e.altKey && piece.id === pushing; // 자리를 바꾸는 대신 움직이는 길을 그린다
     const together = selected.includes(personId) || (!handle && joined.includes(pieceId)); // 함께 고른 배역과 대도구
     const movers = together ? selected : personId ? [personId] : [];
     const carried = together ? joined : [];
@@ -175,6 +181,7 @@ export default function Stage({
       handle,
       piece: piece && shownPiece(piece),
       push,
+      place: e.altKey, // ⌥(Alt)를 누른 채 끌면 길을 그리지 않고 시작 자리를 옮긴다
       together,
       movers,
       carried,
@@ -234,6 +241,7 @@ export default function Stage({
     }
     if (!g.moved && distance(g.pixel, { x: e.clientX, y: e.clientY }) < DRAG_PIXELS) return;
     g.moved = true;
+    setPlacing(Boolean(g.place && (g.personId || g.together)));
     if (g.drawing) {
       if (g.drawing !== "free") {
         const piece = boxPiece(g.drawing, g.grab, drawSpot(e), snap);
@@ -241,8 +249,7 @@ export default function Stage({
         return onDragText(sizeText(piece));
       }
       if (corners.length > 0) return; // 꼭짓점을 찍는 중에는 끌어도 선을 그리지 않는다
-      const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
-      for (const step of steps.length ? steps : [e]) {
+      for (const step of stepsOf(e)) {
         const spot = drawSpot(step);
         if (distance(g.trail.at(-1), spot) > POINT_GAP) g.trail.push(spot);
       }
@@ -256,9 +263,7 @@ export default function Stage({
     }
     if (!g.personId && !g.push && !g.together) return setBox({ a: g.grab, b: toStage(e) }); // 빈 곳에서 끌면 선택 네모
 
-    // 손이 빠르면 브라우저가 여러 번의 움직임을 하나로 묶는다. 묶인 것을 풀어 모두 읽는다.
-    const steps = e.nativeEvent.getCoalescedEvents?.() ?? [];
-    for (const step of steps.length ? steps : [e]) {
+    for (const step of stepsOf(e)) {
       const offset = offsetFor(step);
       if (distance(g.offsets.at(-1), offset) > POINT_GAP) g.offsets.push(offset);
     }
@@ -296,7 +301,7 @@ export default function Stage({
       if (g.handle) return cancel();
       if (g.personId) onPick(g.personId, e.shiftKey);
       else if (g.piece && e.shiftKey && selected.length > 0) onJoinPiece(g.piece);
-      else if (g.piece && (selected.length === 0 || placing || g.together)) onPickPiece(g.piece); // 인물을 골랐으면 아래에서 그 위로 걸어간다
+      else if (g.piece && (selected.length === 0 || g.together)) onPickPiece(g.piece); // 인물을 골랐으면 아래에서 그 위로 걸어간다
       else {
         const clicked = toStage(e);
         const spot = clampPoint(clicked, stage, back);
@@ -305,7 +310,7 @@ export default function Stage({
       }
     } else if (g.personId || g.together) {
       const end = offsetFor(e);
-      if (placing) onPlace(Object.fromEntries(Object.entries(g.bases).map(([id, b]) => [id, { x: b.x + end.x, y: b.y + end.y }])));
+      if (g.place) onPlace(Object.fromEntries(Object.entries(g.bases).map(([id, b]) => [id, { x: b.x + end.x, y: b.y + end.y }])));
       else onDraw(g.movers, [...g.offsets, end], g.carried);
     } else if (g.push) {
       onPushPiece(g.piece, [...g.offsets, offsetFor(e)]);
@@ -320,6 +325,7 @@ export default function Stage({
   function cancel() {
     gesture.current = null;
     setDraft(null);
+    setPlacing(false);
     setPieceDraft(null);
     setSketch(null);
     setBox(null);
@@ -371,7 +377,7 @@ export default function Stage({
       >
         <defs>
           {[...show.people, ...act.setPieces].map((p) => (
-            <marker key={p.id} id={`arrow-${p.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <marker key={p.id} id={`arrow-${p.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto" overflow="visible">
               <path d="M0 0L10 5L0 10z" fill={colorOf(p.id)} />
             </marker>
           ))}
@@ -398,7 +404,7 @@ export default function Stage({
             <g key={person.id} data-person={person.id} className={selected.includes(person.id) ? "dot picked" : "dot"} transform={`translate(${X(x)} ${Y(y)})`}>
               <title>{person.name}</title>
               <circle r={dotSize + 11} fill="transparent" />
-              <circle r={dotSize} className="body" stroke={person.color} fill={selected.includes(person.id) ? person.color : "#fff"} />
+              <circle r={dotSize} className="body" fill={person.color} />
               <text y={dotSize * 0.3} fontSize={dotSize * ([0.86, 0.86, 0.86, 0.62][label.length] ?? 0.55)}>{label}</text>
             </g>
           );

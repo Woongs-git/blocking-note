@@ -52,6 +52,7 @@ export default function App() {
           shows={shows}
           removed={removed}
           onCreate={create}
+          onImport={save}
           onOpen={(s) => { location.hash = s.id; }}
           onRename={(s, title) => save({ ...s, title })}
           onRemove={remove}

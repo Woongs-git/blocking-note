@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import IconButton from "../common/IconButton.jsx";
-import Wave from "../music/Wave.jsx";
-import { PER_SECOND } from "../model/wave.js";
+import SongBar, { MarkInput } from "./SongBar.jsx";
 import { listenWheel } from "../common/wheel.js";
 import { endOf, membersOf, moversOf, snapTime } from "../model/flow.js";
 import { PIECE_COLOR } from "../stage/Piece.jsx";
 import { NOTE_KINDS, isNote, placesFor } from "../model/notes.js";
 import { isInView, leftFor } from "../model/follow.js";
 import { clockText, secondsAt, tickStep, ticksOf, timeAtSecond } from "../model/music.js";
-import { canSplit, fileSecond, isSong, songAt, songsOf, trimmed } from "../model/songs.js";
+import { canSplit, fileSecond, isSong, markAt, songAt, songsOf, trimmed } from "../model/songs.js";
 import { changeUnit } from "../model/panel.js";
 import { clamp } from "../model/stage.js";
 
@@ -34,7 +33,7 @@ function follow(e, unit, onMove, onEnd) {
 
 export default function Flow({
   show, act, now, playing, total, selected, joined, group, picked, pickedItems, writing, size, height, onResize,
-  onScrub, onPickItem, onPickItems, onMoveItem, onMoveItems, onMoveLine, onResizeItem, onSelectPerson, onSelectGroup, onSelectNobody, onSelectPiece, sounds, muted, onToggleMuted, metronome, onToggleMetronome, beatBar, onToggleBeat, onOpenSong, onMoveSong, onTrimSong, onSplitSong, onPickSong,
+  onScrub, onPickItem, onPickItems, onMoveItem, onMoveItems, onMoveLine, onResizeItem, onSelectPerson, onSelectGroup, onSelectNobody, onSelectPiece, sounds, muted, onToggleMuted, metronome, onToggleMetronome, beatBar, onToggleBeat, onOpenSong, onMoveSong, onTrimSong, onSplitSong, onNameMark, onPickSong,
 }) {
   const { unit } = size; // 시간 1이 몇 픽셀인지
   const step = tickStep(timeAtSecond(1) * unit); // 시간 눈금은 몇 초마다인지. 노래가 나오는 동안에만 나온다
@@ -48,6 +47,7 @@ export default function Flow({
   const [drag, setDrag] = useState(null); // 옮기거나 길이를 바꾸는 중인 막대 { id, t, d }. 다른 줄로 끄는 중이면 down(내려간 픽셀)과 row(놓일 줄)도 있다
   const [box, setBox] = useState(null); // Shift로 끌어서 그리는 네모 { left, top, width, height }
   const heldIds = pickedItems.map((i) => i.id); // 함께 잡은 막대들
+  const [naming, setNaming] = useState(null); // 이름표를 적는 중인 자리 { song, t, name }
   const [openGroups, setOpenGroups] = useState([]); // 구성원 줄을 펼친 그룹들
 
   // 막대 길이를 바꿔도 보던 곳이 그대로 있게. "지금"이 보이면 "지금"을, 아니면 가운데를 붙잡는다
@@ -310,34 +310,6 @@ export default function Flow({
     );
   }
 
-  // 노래 막대. 어디를 잡고 끌어도 좌우로 옮겨진다. 누르기만 하면 "지금"이 그리로 가고 노래가 골라져서, Delete로 뺄 수 있다
-  // 제목은 막대에 마우스를 올리면 나온다. 파일이 없어진 노래는 이름표를 누르면 다시 고른다
-  function songBar(song) {
-    const { status, wave } = sounds[song.id] ?? {};
-    const missing = status === "missing";
-    const { t, d, from = song.from ?? 0 } = drag?.id === song.id ? drag : song;
-    const skipped = timeAtSecond(from) * unit; // 앞에서 덜어 낸 만큼의 폭
-    const stepWidth = timeAtSecond(step) * unit;
-    const wide = d * unit > 40; // 멀리서 보면 양 끝을 잡을 자리가 없다
-    const className = ["song", muted && "muted", picked?.id === song.id && "picked"].filter(Boolean).join(" ");
-    const pick = (e) => { document.activeElement?.blur(); goTo(e); onPickSong(song); };
-    return (
-      <div key={song.id} className={className} style={{ ...place(t, t + d), "--step": `${stepWidth}px`, "--skipped": `${skipped % stepWidth}px` }} onPointerDown={(e) => dragItem(e, song, () => pick(e), onMoveSong)}>
-        {wave && <Wave sizes={wave} width={timeAtSecond(wave.length / PER_SECOND) * unit} left={-skipped} />}
-        <button
-          aria-label={`음악 ${song.name}`}
-          title={missing ? "누르면 파일을 다시 골라요" : "끌면 그 안의 이동과 함께 옮겨져요. 양 끝을 끌면 앞뒤를 덜어 내요\nS를 누르면 ‘지금’에서 둘로 나뉘고, Delete를 누르면 빠져요"}
-          onPointerDown={missing ? (e) => dragItem(e, song, onOpenSong, onMoveSong) : undefined}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (missing ? onOpenSong : onPickSong)(song); } }}
-        >
-          {missing ? `${song.name}: 파일이 없어요. 눌러서 다시 골라 주세요` : <>♪<span className="song-title"> {song.name}</span></>}
-        </button>
-        {wide && <i className="grip start" title="끌면 노래의 앞을 덜어 내요" onPointerDown={(e) => dragSongEnd(e, song, "start")} />}
-        {wide && <i className="grip" title="끌면 노래의 뒤를 덜어 내요" onPointerDown={(e) => dragSongEnd(e, song, "end")} />}
-      </div>
-    );
-  }
-
   // 그룹과 함께 움직이는 시간을 구성원 줄에 얇은 띠로 보여 준다
   const ghost = (item) => (
     <div
@@ -419,9 +391,37 @@ export default function Flow({
               <IconButton shape="metronome" name={metronome ? "메트로놈 끄기" : "메트로놈 켜기"} className="mute" aria-pressed={metronome} onClick={onToggleMetronome} />
             </div>
           }>
-            {songs.map(songBar)}
-            {!playing && !drag && songNow && canSplit(songNow, now) && (
-              <IconButton shape="cut" name="여기서 음악을 둘로 나누기" hint="S" className="cut" style={{ left: now * unit + 5 }} onPointerDown={(e) => e.stopPropagation()} onClick={onSplitSong} />
+            {songs.map((song) => (
+              <SongBar
+                key={song.id}
+                song={song}
+                shape={drag?.id === song.id ? drag : song}
+                sound={sounds[song.id]}
+                muted={muted}
+                picked={picked?.id === song.id}
+                unit={unit}
+                step={step}
+                place={place}
+                onGrab={(e, onClick) => dragItem(e, song, onClick, onMoveSong)}
+                onGrabEnd={(e, side) => dragSongEnd(e, song, side)}
+                onPress={(e) => { document.activeElement?.blur(); goTo(e); onPickSong(song); }}
+                onPressMark={(mark) => { document.activeElement?.blur(); onScrub(mark.t); onPickSong(song); }}
+                onPick={() => onPickSong(song)}
+                onOpen={() => onOpenSong(song)}
+              />
+            ))}
+            {!playing && !drag && !naming && songNow && sounds[songNow.id]?.status !== "missing" && now < endOf(songNow) - 0.001 && (
+              <div className="song-tools" style={{ left: Math.max(now * unit + 5, songNow.t * unit + 40) }} onPointerDown={(e) => e.stopPropagation()}>
+                <IconButton shape="tag" name={markAt(songNow, now) ? "이름표 고치기" : "여기에 이름표 붙이기"} hint="전주, 1절, 후렴" onClick={() => setNaming({ song: songNow, t: now, name: markAt(songNow, now)?.name ?? "" })} />
+                {canSplit(songNow, now) && <IconButton shape="cut" name="여기서 음악을 둘로 나누기" hint="S" onClick={onSplitSong} />}
+              </div>
+            )}
+            {naming && (
+              <MarkInput
+                name={naming.name}
+                left={Math.max(naming.t * unit + 5, naming.song.t * unit + 40)}
+                onDone={(name) => { setNaming(null); if (name !== null && name.trim() !== naming.name) onNameMark(naming.song, naming.t, name); }}
+              />
             )}
           </Row>
         )}

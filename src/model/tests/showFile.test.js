@@ -1,0 +1,35 @@
+import { expect, test } from "vitest";
+import { groupMove, line, move, showWith } from "./fixtures.js";
+import { fileNameOf, readShowFile, showFileText } from "../showFile.js";
+
+const show = showWith(
+  [
+    move("m", "a", 0, 1), line("l", "b", 0, 1), { ...line("fx", null, 1, 1), kind: "cue" }, groupMove("g1", "g", ["a", "b"], 1, 1, [0, 0], [1, 0]),
+    { id: "s1", type: "song", name: "노래", t: 0, d: 5, from: 2, full: 30, file: "f1", bpm: 75, firstBeat: 1.5, marks: [{ at: 3, name: "후렴" }] },
+  ],
+  { groups: [{ id: "g", name: "앙상블", color: "#475063", memberIds: ["a", "b"] }] },
+);
+
+test("내보낸 글을 불러오면 새 이름표(id)를 받은 똑같은 공연이다", () => {
+  expect(readShowFile(showFileText(show), "new", [])).toEqual({ ...show, id: "new" });
+});
+
+test("같은 제목의 공연이 있으면 제목 뒤에 번호를 붙인다", () => {
+  const titleWith = (titles) => readShowFile(showFileText(show), "new", titles).title;
+  expect(titleWith(["맥베스"])).toBe("햄릿");
+  expect(titleWith(["햄릿"])).toBe("햄릿 (2)");
+  expect(titleWith(["햄릿", "햄릿 (2)"])).toBe("햄릿 (3)");
+});
+
+test("공연 파일이 아니거나 망가졌으면 받지 않는다", () => {
+  const text = showFileText(show);
+  for (const wrong of ["", "안녕하세요", "null", "[]", '{"show":{}}', text.slice(0, -5), text.replace('"blocking-note"', '"other"'), text.replace('"version":2', '"version":3'), text.replace('"t":0', '"t":"0"')]) {
+    expect(readShowFile(wrong, "new", [])).toBe(null);
+  }
+});
+
+test("제목에 파일 이름으로 못 쓰는 글자가 있으면 바꾼다", () => {
+  expect(fileNameOf({ title: "햄릿" })).toBe("햄릿 블로킹.json");
+  expect(fileNameOf({ title: "로미오/줄리엣: 1막?" })).toBe("로미오 줄리엣 1막 블로킹.json");
+  expect(fileNameOf({ title: "..." })).toBe("공연 블로킹.json");
+});

@@ -47,8 +47,10 @@ function edit(items, t, fn) {
 const editItems = (items, t, fn) => edit(items, t, (way, list) => ({ items: fn(way, list) })).items;
 const find = (items, id) => items.find((i) => i.id === id);
 
-// 노래의 끝이 newEnd로 바뀌면 뒤가 얼마나 옮겨 가야 하는지. 노래에 맞춰 둔 막대보다 앞으로는 가지 않는다
+// 노래의 끝이 newEnd로 바뀌면 뒤가 얼마나 옮겨 가야 하는지. 길어지면 길어진 만큼 밀고,
+// 짧아지면 당기되 노래에 맞춰 둔 막대보다 앞으로는 가지 않는다
 function tailShift(items, song, newEnd) {
+  if (newEnd >= endOf(song)) return newEnd - endOf(song);
   const held = Math.max(0, ...items.filter((i) => i !== song && i.t < endOf(song) - EPS).map(endOf));
   return Math.max(newEnd, held) - Math.max(endOf(song), held);
 }
@@ -119,11 +121,12 @@ export function addSong(items, song, at, push) {
   return [placed, ...(by > 0 ? shiftFrom(items, next.t, by) : items)];
 }
 
-// 같은 자리의 노래를 다른 파일로 바꾼다
+// 같은 자리의 노래를 다른 파일로 바꾼다. 박자와 이름표는 남고, 다듬은 모양은 새 파일에 맞지 않아서 버린다
 export function replaceSong(items, id, song) {
   const old = find(items, id);
+  const { from, full, file, ...kept } = old;
   const by = tailShift(items, old, old.t + song.d);
-  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? { ...song, t: old.t } : i));
+  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? { ...kept, ...song, t: old.t } : i));
 }
 
 // ── 다듬기와 자르기 ──
@@ -151,9 +154,7 @@ export function trimmed(items, song, side, t) {
 export function trimSong(items, id, side, t) {
   const old = find(items, id);
   const song = trimmed(items, old, side, t);
-  const longer = endOf(song) - endOf(old);
-  const by = longer < 0 ? tailShift(items, old, endOf(song)) : longer;
-  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? song : i));
+  return shiftFrom(items, endOf(old), tailShift(items, old, endOf(song))).map((i) => (i.id === id ? song : i));
 }
 
 // 노래를 at에서 둘로 나눈다. 앞 조각이 이름표(id)를 지키고, 뒤 조각은 newId를 받는다. 끝에 너무 가까우면 null
@@ -177,6 +178,24 @@ export function relinkSong(items, id, song) {
   const full = secondsAt(song.d);
   if (old.full === undefined || items.some((i) => isPiece(i) && fileSecond(i, endOf(i)) > full + 0.1)) return null;
   return items.map((i) => (isPiece(i) ? { ...i, name: song.name, file: song.id, full } : i));
+}
+
+// ── 구간 이름표 ── song.marks: [{ at(파일의 몇 초), name }]. 파일의 시간이라서 노래를 옮기거나 다듬어도 제 소리에 붙어 있다
+const SAME_SPOT = 0.1; // 초. 이만큼 가까우면 같은 자리로 본다
+
+// 막대에 보이는 이름표들. t는 막대의 때. 덜어 낸 곳의 이름표는 나오지 않는다
+export const marksIn = (song) =>
+  (song.marks ?? [])
+    .map((mark) => ({ ...mark, t: song.t + timeAtSecond(mark.at - (song.from ?? 0)) }))
+    .filter(({ t }) => t > song.t - EPS && t < endOf(song) - EPS)
+    .sort((a, b) => a.t - b.t);
+export const markAt = (song, t) => marksIn(song).find((mark) => Math.abs(mark.at - fileSecond(song, t)) < SAME_SPOT) ?? null;
+
+// 파일의 at초에 이름표를 붙인다. 이미 있으면 이름을 바꾸고, 이름이 비었으면 없앤다
+export function setMark(song, at, name) {
+  const old = song.marks?.find((mark) => Math.abs(mark.at - at) < SAME_SPOT);
+  const rest = (song.marks ?? []).filter((mark) => mark !== old);
+  return { ...song, marks: name.trim() ? [...rest, { at: old?.at ?? at, name: name.trim() }] : rest };
 }
 
 // 장마다 노래가 하나이던 때(act.music)의 공연을 새 모양으로 옮긴다. 그때의 노래는 늘 맨 앞에서 시작했다

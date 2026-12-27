@@ -62,7 +62,7 @@ function parse(text) {
 }
 
 // 칸이 아예 없으면 isShow가 오류를 낸다. 그것도 못 읽는 공연이다
-function isReadable(show) {
+export function isReadable(show) {
   try {
     return isShow(show);
   } catch {
@@ -89,7 +89,7 @@ function isShow({ id, title, updatedAt, stage, staff, people, groups, acts }) {
     item.type === "move"
       ? isText(item.memo) && item.path.length >= 2 && item.path.every(isPoint)
       : item.type === "line" && isText(item.text);
-  const isSong = ({ name, from = 0, full = 1, file = "" }) => isText(name) && isNumber(from) && from >= 0 && isNumber(full) && full > 0 && isText(file);
+  const isSong = ({ name, from = 0, full = 1, file = "", marks = [] }) => isText(name) && isNumber(from) && from >= 0 && isNumber(full) && full > 0 && isText(file) && marks.every((mark) => isNumber(mark.at) && isText(mark.name));
   const isItem = (act) => (item) =>
     isText(item.id) && isNumber(item.t) && item.t >= 0 && isNumber(item.d) && item.d > 0 &&
     (item.type === "song" ? isSong(item) : hasOwner(act, item) && hasContent(item));

@@ -1,9 +1,7 @@
 // 한 장에서, 어떤 순간에 누가(대도구도) 어디에 있는지 계산한다
-import { endOf, moversOf } from "./flow.js";
+import { EPS, endOf, moversOf } from "./flow.js";
 import { backstageRoute, displayPath, isBackstage, pointAlong } from "./path.js";
 import { clampPoint } from "./stage.js";
-
-const EPS = 1e-6;
 
 // 장을 시작할 때 있는 자리. id는 배역이나 대도구의 이름표
 const startOf = (act, id) => act.starts[id] ?? act.setPieces.find((p) => p.id === id);

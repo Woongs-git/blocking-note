@@ -1,0 +1,29 @@
+// 공연 하나를 파일로 내보내고 불러온다. 음악 소리는 들어 있지 않다(저작권). 받은 사람이 자기 음원을 다시 고른다
+import { fillKinds } from "./notes.js";
+import { fillSongs } from "./songs.js";
+import { isReadable } from "./storage.js";
+
+const [APP, VERSION] = ["blocking-note", 2];
+
+export const showFileText = (show) => JSON.stringify({ app: APP, version: VERSION, show });
+
+// 파일의 글을 새 공연으로 읽는다. 늘 새 id를 주어서 원래 있던 공연을 덮지 않는다. titles: 이미 있는 제목들. 공연 파일이 아니면 null
+export function readShowFile(text, id, titles) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (file?.app !== APP || file.version !== VERSION || !isReadable(file.show)) return null;
+  const { title } = file.show;
+  let name = title;
+  for (let n = 2; titles.includes(name); n += 1) name = `${title} (${n})`;
+  return fillSongs(fillKinds({ ...file.show, id, title: name }));
+}
+
+// 윈도우와 맥에서 파일 이름에 못 쓰는 글자는 뺀다
+export function fileNameOf({ title }) {
+  const name = title.replace(/[\\/:*?"<>|\p{Cc}]/gu, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
+  return `${name || "공연"} 블로킹.json`;
+}

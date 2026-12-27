@@ -9,6 +9,10 @@ export function syncTime(now, heard) {
   return heard === null || Math.abs(secondsAt(now - heard)) < DRIFT ? now : heard;
 }
 
+// 창고의 파일 이름표(ids) 가운데 저장된 글(texts) 어디에도 적혀 있지 않은 것
+// 공연의 모양을 따지지 않고 글자로 찾는다. 그래야 읽지 못해 따로 남겨 둔 공연의 음악도 지키게 된다
+export const unusedFiles = (ids, texts) => ids.filter((id) => !texts.some((text) => text.includes(id)));
+
 // ── 시간 눈금 ──
 const STEPS = [1, 2, 5, 10, 15, 30, 60]; // 몇 초마다 적을지
 const LABEL_ROOM = 55; // 글자 하나에 필요한 폭(픽셀)

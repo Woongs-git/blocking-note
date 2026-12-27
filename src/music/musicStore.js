@@ -1,4 +1,6 @@
 // 음악 파일을 브라우저 안의 큰 창고(IndexedDB)에 넣고 꺼낸다. localStorage는 5MB쯤이라 노래 한 곡도 넣기 어렵다
+import { savedTexts } from "../common/browserStorage.js";
+import { unusedFiles } from "../model/music.js";
 import { loudness } from "../model/wave.js";
 
 const DB = "blocking-note-music";
@@ -33,6 +35,23 @@ async function withFiles(mode, fn) {
 
 export const readMusic = (id) => withFiles("readonly", (files) => files.get(id)); // 없으면 undefined
 export const saveMusic = (id, file) => withFiles("readwrite", (files) => files.put(file, id));
+
+// 앱을 열 때 안 쓰는 음악 파일을 지운다. 다른 탭에 앱이 열려 있으면 이번에는 지우지 않는다
+// (거기서 방금 뺀 음악을 되돌릴 수 있다). 탭마다 자물쇠를 함께 쥐고 있어서, 혼자일 때만 혼자 쥘 수 있다
+const OPEN = "blocking-note-open";
+export async function clearUnusedMusic() {
+  if (!navigator.locks) return;
+  try {
+    await navigator.locks.request(OPEN, { ifAvailable: true }, async (alone) => {
+      if (!alone) return;
+      const ids = await withFiles("readonly", (files) => files.getAllKeys());
+      for (const id of unusedFiles(ids, savedTexts())) await withFiles("readwrite", (files) => files.delete(id));
+    });
+  } catch {
+    // 치우지 못해도 앱을 쓰는 데는 문제가 없다. 다음에 열 때 다시 한다
+  }
+  navigator.locks.request(OPEN, { mode: "shared" }, () => new Promise(() => {})); // 탭이 닫힐 때까지 쥐고 있는다
+}
 
 // 파일의 소리를 숫자로 풀어서 파형을 만든다. 그림에는 좋은 음질이 필요 없어서 1초에 8000개로 줄여 읽는다
 const RATE = 8000;

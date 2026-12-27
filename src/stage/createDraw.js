@@ -1,5 +1,5 @@
 import { newId } from "../common/newId.js";
-import { pathOf, positionAt } from "../model/act.js";
+import { positionAt } from "../model/act.js";
 import { EPS, movesAtLine, moversOf, redrawTargets, reuseOld } from "../model/flow.js";
 import { finishPath, keepEnd, moveLength, pathFrom } from "../model/path.js";
 import { groupOf, sameMembers } from "../model/show.js";

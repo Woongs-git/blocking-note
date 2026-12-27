@@ -21,7 +21,6 @@ export function useEditor(opened, onSave) {
   const [chosenPieces, setChosenPieces] = useState([]); // 배역과 함께 고른 대도구들의 id
   const [groupId, setGroupId] = useState(null); // 마지막에 누른 그룹
   const [picked, setPicked] = useState(null); // 고른 막대나 대도구나 노래. { kind: "item" | "piece" | "song", id } 또는 여러 막대 { kind: "items", ids }
-  const [placing, setPlacing] = useState(false); // 시작 자리를 옮기는 중인지
   const [message, say] = useState("");
 
   const { show, actIndex, now } = state;
@@ -69,26 +68,17 @@ export function useEditor(opened, onSave) {
     setState((s) => ({ ...s, actIndex: index, now: 0 }));
     select([]);
     setPicked(null);
-    setPlacing(false);
-  }
-
-  function startPlacing() {
-    setNow(0);
-    setPicked(null);
-    setPlacing(true);
   }
 
   function undo() {
     setState(undoChange);
     setPicked(null);
-    setPlacing(false);
   }
 
   return {
     show, act, actIndex, now, total, setNow, goToItem, goToAct,
     selected, joined, select, group: groupOf(show, selected, groupId),
     picked, setPicked, pickedItem, pickedPiece, pickedSong, pickedItems,
-    placing, startPlacing, stopPlacing: () => setPlacing(false),
     message, say,
     change: (fn, key) => setState((s) => applyChange(s, { ...s, ...fn(s) }, key)), // fn: ({ show, actIndex, now }) => 바뀐 것만
     undo, canUndo: state.past.length > 0,

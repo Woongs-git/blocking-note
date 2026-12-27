@@ -23,7 +23,7 @@ import { settings } from "../common/browserStorage.js";
 import { pathOf, positionAt } from "../model/act.js";
 import { EPS, lineLength, membersOf, moveItems, movesAtLine, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow.js";
 import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/panel.js";
-import { addSong, fileSecond, isSong, linesAfter, mixed, relinkSong, replaceSong, songAt, songNear, splitSong, trimSong } from "../model/songs.js";
+import { isSong, linesAfter, mixed, songNear } from "../model/songs.js";
 import { NOTE_KINDS, moveNote } from "../model/notes.js";
 import { finishPath, isBehind, keepEnd, moveLength, pathFrom } from "../model/path.js";
 import { snapPoint } from "../model/piece.js";
@@ -36,7 +36,10 @@ import { BACK, clampOffset, positionLabel, readGridSize } from "../model/stage.j
 import { newId } from "../common/newId.js";
 import { usePlayback } from "../flow/usePlayback.js";
 import { createDraw } from "../stage/createDraw.js";
+import { createSongActions } from "../music/createSongActions.js";
 import { useEditor } from "./useEditor.js";
+import { keyNames } from "../model/keys.js";
+import { useSwitch } from "../common/useSwitch.js";
 import { useShortcuts } from "./useShortcuts.js";
 import { useMetronome } from "../music/useMetronome.js";
 import { useMusic } from "../music/useMusic.js";
@@ -57,6 +60,9 @@ const DRAW_GUIDE = {
   free: "그림 그리듯 끌어서 그리세요. 각진 모양은 꼭짓점을 하나씩 누르고, 처음 점을 다시 누르면 끝나요",
 };
 
+const KEYS = keyNames(navigator.userAgent);
+const PLACE_GUIDE = `${KEYS.alt}를 누른 채 끌면 시작 자리가 바뀌어요`;
+
 const countOf = (items, type) => items.filter((i) => i.type === type).length;
 
 // 막대를 넣고 고치고 옮기는 방법. 노래가 나오는 동안에는 다른 막대가 밀리지 않는다
@@ -64,10 +70,10 @@ const { insertAtLine, insertItems, moveItem, removeItem, replaceItems, resizeIte
 
 export default function ShowPage({ show: opened, onSave, onLeave }) {
   const editor = useEditor(opened, onSave);
-  const { show, act, actIndex, now, total, selected, joined, select, group, picked, setPicked, pickedItem, pickedPiece, pickedSong, pickedItems, placing, change, say } = editor;
+  const { show, act, actIndex, now, total, selected, joined, select, group, picked, setPicked, pickedItem, pickedPiece, pickedSong, pickedItems, change, say } = editor;
   const { stage } = show;
-  const [muted, setMuted] = useState(() => settings.read(MUTED_KEY) === "on"); // 음악 소리만 껐는지. 다음에 열어도 그대로
-  const [metronome, setMetronome] = useState(() => settings.read(METRONOME_KEY) !== "off"); // 음악과 함께 메트로놈이 울리는지. 다음에 열어도 그대로
+  const [muted, toggleMuted] = useSwitch(MUTED_KEY, false); // 음악 소리만 껐는지
+  const [metronome, toggleMetronome] = useSwitch(METRONOME_KEY); // 음악과 함께 메트로놈이 울리는지
   const [beatOpen, setBeatOpen] = useState(false); // 박자를 적는 칸을 펼쳤는지. 메트로놈을 켜고 끄는 것과는 따로다
   const music = useMusic(act.items.filter(isSong), muted);
 
@@ -80,13 +86,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const playing = speed !== 0;
   useMetronome(metronome, speed, act.items, music.heard);
   const [clicked, setClicked] = useState(null); // 방금 직접 누른 배역들
-  const [grid, setGrid] = useState(() => settings.read(GRID_KEY) !== "off"); // 무대 격자. 다음에 열어도 그대로
+  const [grid, toggleGrid] = useSwitch(GRID_KEY); // 무대 격자
   const [gridSize, setGridSize] = useState(() => readGridSize(settings.read(GRID_SIZE_KEY))); // 격자 한 칸(미터)
-  const [backstage, setBackstage] = useState(() => settings.read(BACKSTAGE_KEY) !== "off"); // 백스테이지를 보일지
+  const [backstage, switchBackstage] = useSwitch(BACKSTAGE_KEY); // 백스테이지를 보일지
   const [drawing, setDrawing] = useState(null); // 그리는 중인 대도구의 모양. "box" | "round" | "free"
   const [freshPiece, setFreshPiece] = useState(null); // 방금 그린 대도구의 id. 이름 칸에 바로 적게 한다
   const [movingPiece, setMovingPiece] = useState(null); // "이동"을 켠 대도구의 id. 끌면 자리가 바뀌는 대신 길이 그려진다
-  const [snap, setSnap] = useState(() => settings.read(SNAP_KEY) !== "off"); // 대도구를 0.5미터에 맞출지
+  const [snap, toggleSnap] = useSwitch(SNAP_KEY); // 대도구를 0.5미터에 맞출지
   const [panel, setPanel] = useState(() => readPanel(settings.read(PANEL_KEY))); // 대본 칸 { width, hidden }
   useEffect(() => settings.save(PANEL_KEY, JSON.stringify(panel)), [panel]);
   const [flowSize, setFlowSize] = useState(() => readFlow(settings.read(FLOW_KEY))); // 막대 칸 { height, unit, hidden, folded }. folded면 시간 띠만 남고 적는 칸은 접힌다
@@ -134,10 +140,9 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     say("");
   }
 
-  // 다른 일을 시작하기 전에: 재생을 멈추고, 시작 자리 옮기기를 끝내고, 열린 이름 칸을 닫는다
+  // 다른 일을 시작하기 전에: 재생을 멈추고, 열린 이름 칸을 닫는다
   function settle() {
     pause();
-    editor.stopPlacing();
     setForm(null);
     setDrawing(null);
   }
@@ -148,20 +153,9 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     if (!grid) toggleGrid(); // 꺼 둔 채 크기를 고르면 켠다
   }
 
-  function toggleGrid() {
-    settings.save(GRID_KEY, grid ? "off" : "on");
-    setGrid(!grid);
-  }
-
   function toggleBackstage() {
-    settings.save(BACKSTAGE_KEY, backstage ? "off" : "on");
-    setBackstage(!backstage);
+    switchBackstage();
     say(backstage ? "백스테이지를 숨겼어요. 거기 있는 사람과 대도구도 함께 가려져요" : "");
-  }
-
-  function toggleSnap() {
-    settings.save(SNAP_KEY, snap ? "off" : "on");
-    setSnap(!snap);
   }
 
   // ── 고치기 ──
@@ -198,7 +192,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       return chooseTogether(next, undefined, pieceId ? [pieceId] : joined);
     }
     clickPeople([id]);
-    say(act.setPieces.length > 0 ? "Shift를 누른 채 대도구를 누르면 함께 골라져요" : "");
+    say(`끌면 길이 그려지고, ${PLACE_GUIDE}${act.setPieces.length > 0 ? ". Shift를 누른 채 대도구를 누르면 함께 골라져요" : ""}`);
   }
 
   // 배역과 대도구를 함께 고른다. 어느 쪽을 잡고 끌어도 모두 같이 움직인다
@@ -232,7 +226,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function pickMany(ids) {
     setForm(null);
     clickPeople(ids);
-    say(ids.length > 1 ? `${ids.length}명을 골랐어요. 한 명을 잡고 그리면 함께 움직여요` : "");
+    say(ids.length > 1 ? `${ids.length}명을 골랐어요. 한 명을 잡고 그리면 함께 움직이고, ${PLACE_GUIDE}` : "");
   }
 
   // 고른 것(배역, 대도구, 막대)을 모두 놓는다. 아무것도 지우거나 옮기지 않는다
@@ -256,10 +250,15 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     return `${personOf(item.personId).name}: ${isBehind(path, stage) && !from.startsWith("무대 뒤") && !to.startsWith("무대 뒤") ? "무대 뒤로 " : ""}${from} → ${to}`;
   }
 
+  // 막대와 그 막대의 주인을 함께 골라 둔다
+  function holdItem(item, owner = item) {
+    setPicked({ kind: "item", id: item.id });
+    select(membersOf(owner), owner.groupId);
+  }
+
   function pickItem(item) {
     settle();
-    setPicked({ kind: "item", id: item.id });
-    select(membersOf(item), item.groupId);
+    holdItem(item);
     editor.goToItem(item.id);
     say(item.type === "move" ? `${describe(item)}. Delete를 누르면 지워져요` : "글을 고치거나, 다른 인물을 골라 동시에 말하고 움직이게 하세요. Delete를 누르면 지워져요");
   }
@@ -277,18 +276,18 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const draw = createDraw(editor, { changeItems, stepping, closeForm: () => setForm(null), namesOf, piecesText });
 
   function clickFloor(point) {
-    if (pushing && !placing) {
+    if (pushing) {
       const from = positionAt(act, pushing, now, stage);
       return pushPiece(act.setPieces.find((p) => p.id === pushing), [{ x: 0, y: 0 }, { x: point.x - from.x, y: point.y - from.y }]);
     }
     if (pickedPiece) return setPicked(null);
-    if (placing) return say("점을 끌어서 시작 자리로 옮기세요");
     if (selected.length === 0) return say("먼저 인물을 누르고, 갈 곳을 누르세요");
     const lead = positionAt(act, selected.at(-1), now, stage);
     const spots = [...selected, ...joined].map((id) => positionAt(act, id, now, stage));
     draw(selected, [{ x: 0, y: 0 }, clampOffset(spots, { x: point.x - lead.x, y: point.y - lead.y }, stage, backstage ? BACK : 0)], joined);
   }
 
+  // 놓은 자리가 시작 자리가 되고, 바뀐 것이 보이게 처음 순간으로 간다
   // key: 화살표를 이어서 누르는 동안을 되돌리기 하나로 묶는 이름표
   function placeStarts(positions, key) {
     setForm(null);
@@ -296,7 +295,8 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const pieceIds = Object.keys(positions).filter(pieceOf);
     const people = Object.keys(positions).filter((id) => !pieceIds.includes(id));
     const placeAll = (s, i) => pieceIds.reduce((moved, id) => updateSetPiece(moved, i, id, { x: positions[id].x, y: positions[id].y }), setStarts(s, i, Object.fromEntries(people.map((id) => [id, positions[id]]))));
-    changeShow(placeAll, key);
+    change((s) => ({ show: placeAll(s.show, s.actIndex), now: 0 }), key);
+    setPicked(null);
     select(people, group?.id, pieceIds);
     say(`${namesOf(people)}${pieceIds.length > 0 ? `, ${piecesText(pieceIds)}` : ""}: 시작 자리를 옮겼어요`);
   }
@@ -344,15 +344,17 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const editingLines = pickedItem?.type === "line" ? sameWords(act.items, pickedItem, selected) : [];
   const editingLine = editingLines[0] ?? null;
 
+  // 대사의 길이는 글자 수를 따라간다. 지문과 음향·조명은 정해 둔 길이를 지킨다
+  const rewrite = (line, text) => ({ ...line, text, d: membersOf(line).length > 0 ? lineLength(text) : line.d });
+
   function submitLine(text) {
     settle();
-    const d = lineLength(text);
     if (editingLine) {
-      changeItems((items) => replaceItems(items, editingLines.map((line) => ({ ...line, text, d: membersOf(line).length > 0 ? d : line.d }))));
+      changeItems((items) => replaceItems(items, editingLines.map((line) => rewrite(line, text))));
       say("대사를 고쳤어요");
     } else {
       const owners = group ? [{ groupId: group.id, memberIds: group.memberIds }] : selected.length ? selected.map((personId) => ({ personId })) : [{ personId: null, kind: writing }];
-      const added = owners.map((owner) => ({ id: newId(), type: "line", ...owner, d, text }));
+      const added = owners.map((owner) => ({ id: newId(), type: "line", ...owner, d: lineLength(text), text }));
       changeItems((items) => insertItems(items, added, now));
       say(selected.length > 1 ? "함께 말해요" : "넣었어요. 동시에 말하거나 움직이려면, 이 막대를 누르고 다른 인물을 고르세요");
     }
@@ -362,9 +364,8 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   // 대사를 고치다가 다른 곳을 누르면 글만 저장한다. 고른 막대와 "지금"은 그대로라서, 이어서 길을 그릴 수 있다
   function saveLine(text) {
     const ids = editingLines.map((line) => line.id);
-    const d = lineLength(text);
     changeItems((items) => ({
-      items: replaceItems(items, items.filter((i) => ids.includes(i.id)).map((line) => ({ ...line, text, d: membersOf(line).length > 0 ? d : line.d }))).items,
+      items: replaceItems(items, items.filter((i) => ids.includes(i.id)).map((line) => rewrite(line, text))).items,
       now,
     }));
     say("대사를 고쳤어요");
@@ -378,8 +379,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function dropItem(item, t) {
     settle();
     changeItems((items) => moveItem(items, item.id, t));
-    setPicked({ kind: "item", id: item.id });
-    select(membersOf(item), item.groupId);
+    holdItem(item);
     say(t > item.t ? "막대를 옮겼어요. 앞의 빈 곳만큼 멈춰 있어요" : "막대를 옮겼어요");
   }
 
@@ -405,8 +405,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function stretchItem(item, d) {
     settle();
     changeItems((items) => ({ items: resizeItem(items, item.id, d), now: item.t }));
-    setPicked({ kind: "item", id: item.id });
-    select(membersOf(item), item.groupId);
+    holdItem(item);
     if (item.type === "move") say(d < item.d ? "더 빨리 움직여요" : "더 천천히 움직여요");
     else say(d < item.d ? "짧게 줄였어요" : "길게 늘였어요");
   }
@@ -415,8 +414,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function dropLine(item, { name, owner }, t) {
     settle();
     changeItems((items) => moveNote(items, item.id, owner, mixed, t));
-    setPicked({ kind: "item", id: item.id });
-    select(membersOf(owner), owner.groupId);
+    holdItem(item, owner);
     say(`${name}${owner.kind ? " 줄" : ""}로 옮겼어요`);
   }
 
@@ -441,8 +439,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const last = ensembles.at(-1);
     if (last) select(Array.from({ length: last.count }, (_, i) => `${last.groupId}-${i + 1}`), last.groupId);
     const isFirst = act.items.length === 0;
-    if (isFirst) editor.startPlacing();
-    say(isFirst ? "점을 끌어 시작 자리를 정하고, ‘다 옮겼어요’를 누르세요" : `${names.map((n) => n.name).join(", ")} 등장!`);
+    say(isFirst ? `${KEYS.alt}를 누른 채 점을 끌면 시작 자리가 바뀌고, 그냥 끌면 걸어가는 길이 그려져요` : `${names.map((n) => n.name).join(", ")} 등장!`);
   }
 
   const forms = {
@@ -564,73 +561,8 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const fitTo = (items) => setFlowSize((size) => ({ ...size, unit: unitFor(size.unit, totalOf(items), laneWidth()) }));
   // 파일이 없어져서 다시 고르는 노래
   const openedSong = dialog?.songId ? act.items.find((i) => i.id === dialog.songId) : null;
-  function putSong(song, push) {
-    const relinked = openedSong && relinkSong(act.items, openedSong.id, song); // 다듬은 노래면 다듬은 모양을 지킨다
-    const items = relinked ?? (openedSong ? replaceSong(act.items, openedSong.id, song) : addSong(act.items, song, now, push));
-    changeItems(() => ({ items, now: items.find((i) => i.id === (relinked ? openedSong.id : song.id)).t }));
-    setFlowSize((size) => ({ ...size, unit: Math.min(size.unit, wholeUnit(items)) })); // 노래는 이동보다 훨씬 길다. 넣자마자 장 전체가 보이게
-    say(openedSong ? `${song.name}: 음악 파일을 다시 넣었어요` : `${song.name}: 음악을 넣었어요. 막대를 끌면 옮겨지고, 누르고 Delete를 누르면 빠져요`);
-  }
-  function takeSongOut(song) {
-    settle();
-    changeItems((items) => {
-      const left = removeItem(items, song.id);
-      return { items: left, now: Math.min(now, totalOf(left)) };
-    });
-    setPicked(null);
-    say("음악을 뺐어요. 되돌리기로 살릴 수 있어요");
-  }
-  // 파형을 누르면 "지금"이 거기로 가면서 노래도 골라진다. 고른 인물은 그대로라서, 이어서 대사를 적을 수 있다
-  function pickSong(song) {
-    setPicked({ kind: "song", id: song.id });
-    say("음악을 골랐어요. 가위를 누르면 여기서 둘로 나뉘고, Delete를 누르면 빠져요");
-  }
-  function moveSong(song, t) {
-    settle();
-    setPicked({ kind: "song", id: song.id });
-    changeItems((items) => moveItem(items, song.id, t));
-    say("음악을 옮겼어요. 그 안의 이동도 함께 갔어요");
-  }
-  function dropSongEnd(song, side, t) {
-    settle();
-    setPicked({ kind: "song", id: song.id });
-    const items = trimSong(act.items, song.id, side, t);
-    const { d } = items.find((i) => i.id === song.id);
-    if (Math.abs(d - song.d) < EPS) return say(side === "start" ? "앞으로 더 늘릴 수 없어요. 앞에 자리가 없으면 음악을 먼저 오른쪽으로 옮기세요" : "음악 파일의 끝이라 더 늘릴 수 없어요");
-    changeItems(() => ({ items, now: Math.min(now, totalOf(items)) }));
-    say(d < song.d ? "음악을 다듬었어요. 끝을 다시 끌면 덜어 낸 곳이 돌아와요" : "덜어 냈던 곳을 되살렸어요");
-  }
-  // "지금"에서 음악을 둘로 나눈다. 재생 중이면 들리는 자리에서 나눈다
-  function splitHere() {
-    const t = music.heard() ?? now;
-    const song = songAt(act.items, t);
-    if (!song) return say("음악을 나누려면 ‘지금’을 음악 안에 두세요");
-    const id = newId();
-    const items = splitSong(act.items, song.id, t, id);
-    if (!items) return say("음악의 끝에 너무 가까워서 나눌 수 없어요");
-    settle();
-    changeItems(() => ({ items, now: t }));
-    setPicked({ kind: "song", id });
-    say("음악을 둘로 나눴어요. 필요 없는 쪽을 누르고 Delete를 누르면 빠져요");
-  }
-  function toggleMuted() {
-    settings.save(MUTED_KEY, muted ? "off" : "on");
-    setMuted(!muted);
-  }
   const metronomeSong = beatOpen ? songNear(act.items, now) : null; // 박자 칸에 나오는 노래. 음악이 없는 장에는 없다
-  function toggleMetronome() {
-    settings.save(METRONOME_KEY, metronome ? "off" : "on");
-    setMetronome(!metronome);
-  }
-  // 같은 노래의 빠르기나 첫 박을 이어서 고친 것은 되돌리기 한 번으로 묶인다
-  const changeBeat = (values) =>
-    changeShow((s, index) => editAct(s, index, (a) => ({ ...a, items: a.items.map((i) => (i.id === metronomeSong.id ? { ...i, ...values } : i)) })), `beat-${metronomeSong.id}-${Object.keys(values)}`);
-  function putFirstBeat() {
-    const t = music.heard() ?? now; // 소리가 나면 들리는 소리로 잰다
-    if (songAt(act.items, t) !== metronomeSong) return say("‘지금’을 이 음악 안에 두고 눌러 주세요");
-    changeBeat({ firstBeat: fileSecond(metronomeSong, t) });
-    say("여기를 첫 박으로 정했어요. 조금 어긋나면 −, +로 다듬으세요");
-  }
+  const songActions = createSongActions(editor, { changeItems, changeShow, settle, music, openedSong, metronomeSong, setFlowSize, wholeUnit });
   const openSong = (song) => { settle(); setDialog({ songId: song.id }); };
 
   // ── 장 ──
@@ -647,8 +579,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     change((s) => ({ show: addAct(s.show, id), actIndex: s.show.acts.length, now: 0 }));
     fitTo([]);
     select([]);
-    editor.startPlacing();
-    say(`${show.acts.length + 1}장을 만들었어요. 점을 끌어 시작 자리를 정하세요`);
+    say(`${show.acts.length + 1}장을 만들었어요. ${KEYS.alt}를 누른 채 점을 끌면 시작 자리가 바뀌어요`);
   }
 
   function deleteAct() {
@@ -664,13 +595,6 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     say("공연 정보를 저장했어요");
   }
 
-  function togglePlacing() {
-    const start = !placing;
-    settle();
-    if (start) editor.startPlacing();
-    say("");
-  }
-
   function goBack() {
     if (!editor.canUndo) return;
     settle();
@@ -682,7 +606,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function deleteChosen() {
     if (canDeletePeople) askRemove();
     else if (pickedPiece) removePiece();
-    else if (pickedSong) takeSongOut(pickedSong);
+    else if (pickedSong) songActions.takeSongOut(pickedSong);
     else if (pickedItem || pickedItems.length > 0) deletePicked();
     else if (selected.length > 0) say("배역을 지우려면 무대에서 그 배역을 누르고 Delete를 누르세요. 방금 한 일은 되돌리기로 없애요");
   }
@@ -690,21 +614,20 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   useShortcuts({
     off: Boolean(dialog),
     canCancel: somethingPicked,
-    canNudgeStarts: placing && selected.length > 0,
+    canNudgeStarts: selected.length > 0,
     canNudgeItem: Boolean(pickedItem) || pickedItems.length > 0,
     onUndo: goBack,
     onCancel: cancelPick,
     onNudgeStarts: nudgeStarts,
     onNudgeItem: nudgeItem,
     onDelete: deleteChosen,
-    onSplit: splitHere,
+    onSplit: songActions.splitHere,
     onStep: (way) => step(way > 0 ? nextStop : previousStop),
     onPlay: togglePlay,
   });
 
   let guide = "인물을 끌어서 길을 그리거나, 누르고 갈 곳을 눌러 곧게 가요";
   if (show.people.length === 0) guide = "‘+ 배역’을 눌러 인물을 넣어 주세요";
-  if (placing) guide = "점을 끌어 시작 자리를 정하세요. 고른 점은 화살표로도 옮겨져요";
   if (playing) guide = speedText(speed);
 
   const single = selected.length === 1 ? personOf(selected[0]) : null;
@@ -737,7 +660,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 지우기`} className="quiet" onClick={() => { settle(); setDialog("deleteAct"); }} />}
         <span className="space" />
         <ThemeButton />
-        <IconButton shape="undo" name="되돌리기" hint="⌘Z" className="quiet" disabled={!editor.canUndo} onClick={goBack} />
+        <IconButton shape="undo" name="되돌리기" hint={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
       </header>
 
       <div className="bar cast">
@@ -754,8 +677,6 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         <button className="quiet add" onClick={() => { settle(); setDialog("names"); }}>+ 배역</button>
         <button className="quiet add" aria-pressed={Boolean(drawing)} onClick={() => (drawing ? cancelPick() : startDrawing("box"))}>+ 대도구</button>
         <button className="quiet add" onClick={() => { settle(); setDialog("music"); }}>+ 음악</button>
-        <span className="space" />
-        <button className="quiet" aria-pressed={placing} disabled={show.people.length === 0} onClick={togglePlacing}>{placing ? "다 옮겼어요" : "시작 자리 옮기기"}</button>
       </div>
 
       <div className="work">
@@ -789,7 +710,6 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
           pickedItem={pickedItem}
           pickedPiece={pickedPiece}
           pushing={pushing}
-          placing={placing}
           playing={playing}
           grid={grid}
           gridSize={gridSize}
@@ -900,13 +820,14 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
           onToggleMuted={toggleMuted}
           metronome={metronome}
           onToggleMetronome={toggleMetronome}
-          beatBar={metronomeSong && <MetronomeBar song={metronomeSong} onBpm={(bpm) => changeBeat({ bpm })} onFirstBeat={(firstBeat) => changeBeat({ firstBeat })} onFirstBeatNow={putFirstBeat} />}
+          beatBar={metronomeSong && <MetronomeBar song={metronomeSong} onBpm={(bpm) => songActions.changeBeat({ bpm })} onFirstBeat={(firstBeat) => songActions.changeBeat({ firstBeat })} onFirstBeatNow={songActions.putFirstBeat} />}
           onToggleBeat={() => setBeatOpen(!beatOpen)}
           onOpenSong={openSong}
-          onMoveSong={moveSong}
-          onTrimSong={dropSongEnd}
-          onSplitSong={splitHere}
-          onPickSong={pickSong}
+          onMoveSong={songActions.moveSong}
+          onTrimSong={songActions.dropSongEnd}
+          onSplitSong={songActions.splitHere}
+          onNameMark={songActions.nameMark}
+          onPickSong={songActions.pickSong}
           writing={editingLine?.kind ?? writing}
           onSelectNobody={(kind) => { settle(); setPicked(null); select([]); setWriting(kind); }}
         />
@@ -945,7 +866,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         <MusicDialog
           song={openedSong}
           hasLines={linesAfter(act.items, now)}
-          onChoose={putSong}
+          onChoose={songActions.putSong}
           onClose={() => setDialog(null)}
         />
       )}

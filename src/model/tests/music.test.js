@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith, times } from "./fixtures.js";
 import { anchored } from "../flow.js";
-import { clockText, secondsAt, syncTime, tickStep, ticksOf, timeAtSecond } from "../music.js";
+import { clockText, secondsAt, syncTime, tickStep, ticksOf, timeAtSecond, unusedFiles } from "../music.js";
 import { addAct, removePeople, removeSetPiece } from "../show.js";
 import { readView } from "../view.js";
 
@@ -80,4 +80,11 @@ test("지금 시간은 아직 안 지난 초를 미리 보여 주지 않는다",
 test("앞을 다듬은 노래의 눈금은 파일의 시간으로 나온다", () => {
   expect(ticksOf(10, 5, 3)).toEqual([5, 10]);
   expect(ticksOf(10, 5)).toEqual([0, 5, 10]);
+});
+
+test("저장된 글 어디에도 적혀 있지 않은 음악 파일만 안 쓰는 것이다", () => {
+  const shows = JSON.stringify({ shows: [{ acts: [{ items: [{ id: "whole", type: "song" }, { id: "piece", type: "song", file: "cut" }] }] }] });
+  const broken = JSON.stringify({ shows: [{ acts: [{ music: { id: "old" } }] }] }); // 읽지 못해 따로 남겨 둔 공연
+  expect(unusedFiles(["whole", "cut", "old", "gone"], [shows, broken])).toEqual(["gone"]);
+  expect(unusedFiles(["gone"], [])).toEqual(["gone"]);
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
 import { endOf, flowing, secondsAt, timeAtSecond } from "../flow.js";
-import { addSong, fileSecond, fillSongs, isJoined, linesAfter, mixed, relinkSong, replaceSong, songAt, songNear, splitSong, trimSong } from "../songs.js";
+import { addSong, fileSecond, fillSongs, isJoined, linesAfter, marksIn, mixed, relinkSong, replaceSong, setMark, songAt, songNear, splitSong, trimSong } from "../songs.js";
 import { loadShows, saveShow } from "../storage.js";
 
 const song = (id, t, d) => ({ id, type: "song", name: `${id}.mp3`, t, d });
@@ -224,4 +224,44 @@ test("다듬고 나눈 노래를 저장했다 열어도 그대로다. 시작 자
   expect(saveShow(storage, showWith(items), 1)).toBe(true);
   expect(loadShows(storage, 2).shows[0].acts[0].items).toEqual(items);
   expect(saveShow(storage, showWith([{ ...song("s1", 0, 10), from: "2" }]), 1)).toBe(false);
+});
+
+// ── 구간 이름표 ──
+const named = () => setMark(setMark(song("s1", 0, 13), 6, "후렴"), 2, "1절"); // 13은 10초다
+const seen = (one) => marksIn(one).map(({ name, t }) => [name, Number(t.toFixed(3))]);
+
+test("이름표는 노래의 그 자리에 붙고 앞에서부터 나온다. 같은 자리에 다시 적으면 바뀌고, 비우면 없어진다", () => {
+  expect(seen(named())).toEqual([["1절", 2.6], ["후렴", 7.8]]);
+  expect(seen(setMark(named(), 6.01, "후렴 1"))).toEqual([["1절", 2.6], ["후렴 1", 7.8]]);
+  expect(seen(setMark(named(), 6, "  "))).toEqual([["1절", 2.6]]);
+  expect(marksIn(song("s1", 0, 13))).toEqual([]);
+});
+
+test("노래를 옮기고 다듬고 나눠도 이름표는 제 소리에 붙어 있다. 덜어 낸 곳의 이름표는 되살리면 돌아온다", () => {
+  expect(seen({ ...named(), t: 1 })).toEqual([["1절", 3.6], ["후렴", 8.8]]);
+  const cut = trimSong([named()], "s1", "start", 5.2);
+  expect(seen(cut[0])).toEqual([["후렴", 7.8]]);
+  expect(seen(trimSong(cut, "s1", "start", 0)[0])).toEqual([["1절", 2.6], ["후렴", 7.8]]);
+  const [left, right] = splitSong([named()], "s1", 7.8, "new");
+  expect(seen(left)).toEqual([["1절", 2.6]]); // 나눈 자리의 이름표는 뒤 조각의 것이다
+  expect(seen(right)).toEqual([["후렴", 7.8]]);
+});
+
+test("없어진 파일을 다시 골라도 이름표와 박자는 남는다", () => {
+  const [again] = replaceSong([{ ...named(), bpm: 75, firstBeat: 1.5 }], "s1", song("file2", 0, 13));
+  expect(again).toMatchObject({ id: "file2", bpm: 75, firstBeat: 1.5 });
+  expect(seen(again)).toEqual([["1절", 2.6], ["후렴", 7.8]]);
+});
+
+test("이름표가 있는 노래를 저장했다 열어도 그대로다. 자리가 숫자가 아니면 저장하지 않는다", () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  expect(saveShow(storage, showWith([named()]), 1)).toBe(true);
+  expect(loadShows(storage, 2).shows[0].acts[0].items).toEqual([named()]);
+  expect(saveShow(storage, showWith([{ ...named(), marks: [{ at: "2", name: "1절" }] }]), 1)).toBe(false);
+});
+
+test("노래가 끝난 뒤까지 걷는 사람이 있어도, 더 긴 파일로 바꾸면 뒤의 대사는 새 노래가 끝난 다음이다", () => {
+  const items = [song("s1", 0, 10), move("a1", "a", 9, 3), line("l1", "b", 10, 2)];
+  expect(times(replaceSong(items, "s1", song("new", 0, 13))).l1).toBe(13);
 });
