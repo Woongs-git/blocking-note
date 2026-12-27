@@ -2,7 +2,6 @@ import { useState } from "react";
 import HomeStage from "./HomeStage.jsx";
 import ShowInfo from "./ShowInfo.jsx";
 import IconButton from "../common/IconButton.jsx";
-import Logo from "../common/Logo.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
 import { fileNameOf, readShowFile, showFileText } from "../model/showFile.js";
@@ -47,7 +46,7 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
   return (
     <main className="home">
       <section className="home-side">
-        <header><Logo /><ThemeButton /></header>
+        <header><img className="logo" src="/icon.svg" alt="" /><ThemeButton /></header>
         <h1>블로킹 노트</h1>
         <p className="about">배우가 언제, 어디로 걷는지<br />무대 위에 그려 두세요</p>
         <div className="starts">

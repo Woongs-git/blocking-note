@@ -58,7 +58,7 @@ React, Vite, SVG, Vitest를 썼습니다. 대본 PDF는 pdf.js로 브라우저 �
 |---|---|
 | `src/pages/` | 공연 목록, 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 단축키(`useShortcuts.js`) |
 | `src/stage/` | 무대, 대도구, 말풍선, 자. 그린 길을 이동 막대로 바꾸기(`createDraw.js`) |
-| `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 대사 칸, 재생(`usePlayback.js`) |
+| `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 대사 칸, 재생(`usePlayback.js`, 시간을 세는 `startPlaying.js`) |
 | `src/script/` | 대본 칸, 대본 넣기, PDF 읽기 |
 | `src/music/` | 음악 창, 파형, 음악 파일 보관(`musicStore.js`), 소리 틀기(`useMusic.js`), 음악 막대에 하는 일(`createSongActions.js`) |
 | `src/cast/` | 배역 줄, 배역 넣기, 그룹 구성원 |

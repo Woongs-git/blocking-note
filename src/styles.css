@@ -19,7 +19,6 @@
   --on-now: #240300;
   --go: #3fcf7f; /* 재생과 큰 버튼: 큐를 알리는 초록 불 */
   --on-go: #04220f;
-  --actor: #ff5a4c; /* 로고에서 배우를 나타내는 점 */
   --danger: #ffa598;
   --danger-solid: #b3261e;
   /* 무대: 조명을 받은 나무 바닥과 캄캄한 윙 */
@@ -75,7 +74,6 @@
   --on-now: #fff;
   --go: #111;
   --on-go: #fff;
-  --actor: #c94a2c;
   --danger: #b3261e;
   --floor-lit: #e3c39a;
   --floor: #d3ae80;
@@ -119,7 +117,6 @@
   --on-now: #fff;
   --go: #f2c15a;
   --on-go: #2b1700;
-  --actor: #f2c15a;
   --floor-lit: #f3cd97;
   --floor: #9a6536;
   --floor-ink: #2b1608;
@@ -183,8 +180,7 @@ button.main { background: var(--go); border-color: var(--go); color: var(--on-go
 .home-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: clamp(20px, 6vh, 56px) clamp(24px, 4vw, 60px) 20px; background: var(--bg); }
 .home header { display: flex; align-items: flex-start; justify-content: space-between; }
 .home header button { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; }
-.logo { height: clamp(48px, 10vh, 84px); fill: none; stroke: var(--ink); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
-.logo circle { fill: var(--actor); stroke: none; }
+.logo { height: clamp(48px, 10vh, 84px); }
 .home h1 { margin: 20px 0 0; font-size: clamp(34px, 3.9vw, 56px); font-weight: 800; line-height: 1.1; letter-spacing: -0.045em; white-space: nowrap; }
 .home .about { margin: 14px 0 24px; font-size: 17px; color: var(--soft); }
 .starts { display: flex; align-items: center; gap: 10px; }
