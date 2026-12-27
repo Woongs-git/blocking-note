@@ -1,0 +1,154 @@
+import { expect, test } from "vitest";
+import { line, move, showWith, times } from "./fixtures.js";
+import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween } from "../script.js";
+
+const said = (text, known) => parseScript(text, known).map(({ names, text: words }) => `${names.join("+")}|${words}`);
+
+test("이름과 대사를 나눈다", () => {
+  expect(said("민수: 어디 가?\n지영 ： 집에.")).toEqual(["민수|어디 가?", "지영|집에."]);
+  expect(said("민수(웃으며): 가자")).toEqual(["민수|(웃으며) 가자"]);
+  expect(said("민수, 지영: 만세!")).toEqual(["민수+지영|만세!"]);
+});
+
+test("PDF에서 잘린 줄은 앞 대사에 이어 붙인다", () => {
+  expect(said("민수: 오늘은 집에\n가지 말자.\n지영: 응.")).toEqual(["민수|오늘은 집에 가지 말자.", "지영|응."]);
+});
+
+test("괄호로 묶은 줄과 빈 줄 뒤의 글은 지문이다", () => {
+  expect(said("민수: 안녕.\n(지영, 나간다)\n\n조명이 어두워진다.\n민수: 잘 가.")).toEqual([
+    "민수|안녕.", "|(지영, 나간다)", "|조명이 어두워진다.", "민수|잘 가.",
+  ]);
+});
+
+test("지문 바로 뒤에 이름 없이 이어지면 말하던 사람의 대사다", () => {
+  expect(said("민수: 어디 가?\n(지영을 본다)\n대답해.")).toEqual(["민수|어디 가?", "|(지영을 본다)", "민수|대답해."]);
+});
+
+test("쌍점 없이 칸을 띄웠거나, 이름만 따로 적은 대본도 나눈다", () => {
+  expect(said("민수\t어디 가?\n지영\t집에.\n민수\t같이 가.\n지영\t그래.")).toEqual(["민수|어디 가?", "지영|집에.", "민수|같이 가.", "지영|그래."]);
+  expect(said("민수\n어디 가?\n지영\n집에.\n민수\n그래.\n지영\n안녕.")).toEqual(["민수|어디 가?", "지영|집에.", "민수|그래.", "지영|안녕."]);
+  expect(said("민수 어디 가?\n지영 집에.", ["민수", "지영"])).toEqual(["민수|어디 가?", "지영|집에."]);
+});
+
+test("쪽 번호는 빼고, 시각은 이름으로 보지 않는다", () => {
+  expect(said("민수: 안녕\n- 12 -\n지영: 응\n\n10:30 밤")).toEqual(["민수|안녕", "지영|응", "|10:30 밤"]);
+  expect(said(" \n\n")).toEqual([]);
+});
+
+test("같은 이름이나 성을 뺀 이름의 배역을 찾는다", () => {
+  const show = { people: [{ id: "a", name: "김민석" }, { id: "b", name: "정완" }], groups: [{ id: "g", name: "앙상블" }] };
+  expect(guessOwner(show, "정완")).toBe("b");
+  expect(guessOwner(show, "민석")).toBe("a");
+  expect(guessOwner(show, "앙상블")).toBe("g");
+  expect(guessOwner(show, "주영")).toBe("new");
+});
+
+test("대본을 넣으면 장의 맨 뒤에 차례로 이어진다", () => {
+  const show = showWith([move("m", "a", 0, 2)], { groups: [{ id: "g", name: "앙상블", color: "#475063", memberIds: ["a", "b"] }] });
+  const rows = [
+    { names: ["가"], text: "네" },
+    { names: ["주영"], text: "네" },
+    { names: [], text: "(암전)" },
+    { names: ["모두"], text: "네" },
+    { names: ["밤"], text: "열 시" },
+  ];
+  let n = 0;
+  const result = insertScript(show, 0, rows, { 가: "a", 주영: "new", 모두: "g", 밤: "note" }, () => `id${++n}`);
+  const added = result.people.at(-1);
+  expect(added.name).toBe("주영");
+  const items = result.acts[0].items.slice(1);
+  expect(items.map((i) => i.groupId ?? i.personId)).toEqual(["a", added.id, null, "g", null]);
+  expect(items[3].memberIds).toEqual(["a", "b"]);
+  expect(items[4].text).toBe("밤: 열 시");
+  expect(items[0].t).toBe(2);
+  for (let i = 1; i < items.length; i++) expect(items[i].t).toBeCloseTo(items[i - 1].t + items[i - 1].d);
+});
+
+test("함께 하는 대사는 동시에 들어가고, 대본에는 한 줄로 보인다", () => {
+  const result = insertScript(showWith([]), 0, [{ names: ["가", "나"], text: "만세" }], { 가: "a", 나: "b" }, () => crypto.randomUUID());
+  expect(Object.values(times(result.acts[0].items))).toEqual([0, 0]);
+  expect(scriptRows(result.acts[0].items)).toHaveLength(1);
+});
+
+test("이동은 그때 하던 대사 줄에 붙는다", () => {
+  const items = [line("l2", "b", 3, 1), move("m1", "a", 0, 1), line("l1", "a", 1, 2), move("m2", "b", 1, 1), move("m3", "a", 3, 1)];
+  const rows = scriptRows(items).map((row) => [row.lines.map((i) => i.id).join(), row.moves.map((i) => i.id).join()]);
+  expect(rows).toEqual([["", "m1"], ["l1", "m2"], ["l2", "m3"]]);
+});
+
+test("맥에서 자모가 나뉘어 복사된 이름도 알아본다", () => {
+  expect(said("민수: 안녕".normalize("NFD"))).toEqual(["민수|안녕"]);
+});
+
+test("이어진 대사가 배역 이름으로 시작해도 새 대사로 보지 않는다", () => {
+  expect(said("지영: 있잖아,\n민수 어디 갔어?\n민수: 여기.", ["민수", "지영"])).toEqual(["지영|있잖아, 민수 어디 갔어?", "민수|여기."]);
+});
+
+test("숫자로 끝나는 이름도 알아본다", () => {
+  expect(said("남자1: 뭐야\n앙상블 2: 네")).toEqual(["남자1|뭐야", "앙상블 2|네"]);
+});
+
+test("줄 첫머리에 같은 말이 되풀이되어도 쌍점 대본으로 읽는다", () => {
+  expect(said("민수: 하나\n내가 간다\n민수: 둘\n내가 온다\n민수: 셋\n내가 본다")).toEqual([
+    "민수|하나 내가 간다", "민수|둘 내가 온다", "민수|셋 내가 본다",
+  ]);
+});
+
+test("끝난 대사 뒤에서 두 줄에 걸친 괄호는 지문이다", () => {
+  expect(said("민수: 저기.\n(지영, 안쪽에서\n걸어 나온다)\n지영: 응.")).toEqual(["민수|저기.", "|(지영, 안쪽에서 걸어 나온다)", "지영|응."]);
+  expect(said("민수: 저기 봐\n(웃으며 손을\n흔든다) 안녕!")).toEqual(["민수|저기 봐 (웃으며 손을 흔든다) 안녕!"]);
+});
+
+test("대본의 줄을 지우면 뒤가 당겨지고, 이동은 함께 지우거나 남긴다", () => {
+  const items = [line("l1", "a", 0, 1), line("l2", "b", 1, 1), move("m2", "b", 1, 1), line("l3", "a", 2, 1), line("l4", "b", 3, 1)];
+  const middle = scriptRows(items).slice(1, 3);
+  expect(times(removeRows(items, middle, true))).toEqual({ l1: 0, l4: 1 });
+  expect(times(removeRows(items, middle, false))).toEqual({ l1: 0, m2: 1, l4: 2 });
+  expect(removeRows(items, scriptRows(items), true)).toEqual([]);
+});
+
+test("지문은 글이 길어도 짧게 지나간다", () => {
+  const rows = [{ names: [], text: "(민수, 무대 안쪽에서 아주 천천히 걸어 나와 의자에 앉는다)" }, { names: ["가"], text: "응" }];
+  const items = insertScript(showWith([]), 0, rows, { 가: "a" }, () => crypto.randomUUID()).acts[0].items;
+  expect(items.map((i) => [i.t, i.d])).toEqual([[0, 1], [1, 1.3]]);
+});
+
+test("띄어쓰기만 다른 이름은 같은 사람이다", () => {
+  expect(said("민 수: 가자\n지영: 응\n민수: 어서")).toEqual(["민 수|가자", "지영|응", "민 수|어서"]);
+  expect(said("민 수: 가자", ["민수"])).toEqual(["민수|가자"]); // 아는 배역이면 그 이름으로 적는다
+});
+
+test("지문과 지문 사이에 말이 있으면 대사다", () => {
+  expect(said("민수: 안녕.\n(웃으며) 잘 지냈어 (운다)")).toEqual(["민수|안녕. (웃으며) 잘 지냈어 (운다)"]);
+  expect(said("민수: 안녕.\n(문(門) 쪽으로 간다)")).toEqual(["민수|안녕.", "|(문(門) 쪽으로 간다)"]);
+});
+
+test("쪽 번호로 보고 뺀 줄을 알려 준다", () => {
+  expect(pageNumbers("민수: 몇 개?\n3\n지영: 응\n- 12 -")).toEqual(["3", "- 12 -"]);
+});
+
+test("등장인물, 장소 같은 머리말은 배역으로 넣지 않는다", () => {
+  const show = showWith([]);
+  expect(["등장인물", "장소", "때", "나오는 사람들"].map((name) => guessOwner(show, name))).toEqual(["note", "note", "note", "note"]);
+  expect(guessOwner({ ...show, people: [{ id: "x", name: "때" }] }, "때")).toBe("x"); // 그런 이름의 배역이 이미 있으면 그 사람
+  expect(guessOwner(show, "경찰")).toBe("new"); // 한 번만 말하는 배역도 있다
+});
+
+test("지문만 이어진 줄은 지문이다", () => {
+  expect(said("민수: 안녕.\n(잠시 사이) (조명이 바뀐다)")).toEqual(["민수|안녕.", "|(잠시 사이) (조명이 바뀐다)"]);
+});
+
+test("전에 골라 둔 배역이나 그룹이 지워졌으면 다시 짐작한다", () => {
+  const show = showWith([]);
+  expect(ownerFor(show, "지영", "a")).toBe("a"); // 직접 고른 것
+  expect(ownerFor(show, "지영", "note")).toBe("note");
+  expect(ownerFor(show, "지영", undefined)).toBe("b"); // 고르지 않았으면 짐작
+  expect(ownerFor(show, "경찰", "지운 배역")).toBe("new");
+});
+
+test("두 줄 사이의 줄을 모두 고른다. 아래에서 위로 골라도 같고, 없어진 줄이면 아무것도 없다", () => {
+  const rows = ["r1", "r2", "r3", "r4"].map((id) => ({ id }));
+  expect(rowsBetween(rows, "r2", "r4").map((r) => r.id)).toEqual(["r2", "r3", "r4"]);
+  expect(rowsBetween(rows, "r4", "r2").map((r) => r.id)).toEqual(["r2", "r3", "r4"]);
+  expect(rowsBetween(rows, "r2", "없음")).toEqual([]);
+});

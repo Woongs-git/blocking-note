@@ -1,0 +1,187 @@
+// 노래가 여러 개인 장의 규칙. 노래도 막대다: { id, type: "song", name, t, d }
+// 다듬거나 나눈 노래에는 from(파일의 몇 초부터 트는지), full(파일의 길이, 초), file(파일의 이름표. 없으면 id)이 더 있다. 파일은 자르지 않는다
+// 노래가 나오는 동안은 막대가 박자에 고정되고(anchored), 노래 사이의 대사는 앞이 길어지면 뒤가 밀린다(flowing)
+import { EPS, anchored, endOf, flowing, isRival, secondsAt, tidy, timeAtSecond } from "./flow.js";
+
+export const isSong = (item) => item.type === "song";
+export const songsOf = (items) => items.filter(isSong).sort((a, b) => a.t - b.t);
+export const songAt = (items, t) => items.find((i) => isSong(i) && i.t <= t + EPS && endOf(i) > t + EPS) ?? null;
+// 지금 나오는 노래. 없으면 다음 노래, 다 끝났으면 마지막 노래
+export const songNear = (items, t) => songsOf(items).find((song) => endOf(song) > t + EPS) ?? songsOf(items).at(-1);
+
+const shiftFrom = (items, from, by) => items.map((i) => (i.t >= from - EPS ? { ...i, t: i.t + by } : i));
+
+// 노래와, 노래가 나오는 동안 시작하는 막대들을 한 덩어리로 묶어 fn에 맡긴 다음 다시 푼다
+// 묶지 않으면 앞의 대사가 길어질 때 노래만 밀리고 그 안의 이동은 남을 수 있다
+function asBlocks(items, fn) {
+  const songs = songsOf(items);
+  if (songs.length === 0) return fn(items);
+  const inside = new Map(songs.map((song) => [song.id, items.filter((i) => !isSong(i) && songAt(items, i.t) === song)]));
+  const hidden = [...inside.values()].flat();
+  const packed = items
+    .filter((i) => !hidden.includes(i))
+    .map((i) => (isSong(i) ? { ...i, d: Math.max(endOf(i), ...inside.get(i.id).map(endOf)) - i.t } : i));
+
+  const result = fn(packed);
+  const unpacked = result.items.flatMap((i) => {
+    const song = isSong(i) && songs.find((s) => s.id === i.id);
+    return song ? [{ ...i, d: song.d }, ...inside.get(i.id).map((one) => ({ ...one, t: one.t + i.t - song.t }))] : [i];
+  });
+  return { ...result, items: tidy(unpacked) };
+}
+
+// 노래 안을 고친다. 노래 뒤에 있는 것은 부딪혔을 때만, 모두 함께 민다
+function insideSong(items, song, fn) {
+  const isAfter = (i) => i.t >= endOf(song) - EPS;
+  const after = items.filter(isAfter);
+  const result = fn(items.filter((i) => !isAfter(i)));
+  const by = Math.max(0, ...after.flatMap((a) => result.items.filter((i) => isRival(i, a)).map((i) => endOf(i) - a.t)));
+  return { ...result, items: [...result.items, ...after.map((i) => ({ ...i, t: i.t + by }))] };
+}
+
+// t에서 하는 일. 노래 안이면 anchored, 밖이면 flowing의 방법(way)으로 한다
+function edit(items, t, fn) {
+  const song = songAt(items, t);
+  return song ? insideSong(items, song, (list) => fn(anchored, list)) : asBlocks(items, (list) => fn(flowing, list));
+}
+const editItems = (items, t, fn) => edit(items, t, (way, list) => ({ items: fn(way, list) })).items;
+const find = (items, id) => items.find((i) => i.id === id);
+
+// 노래의 끝이 newEnd로 바뀌면 뒤가 얼마나 옮겨 가야 하는지. 노래에 맞춰 둔 막대보다 앞으로는 가지 않는다
+function tailShift(items, song, newEnd) {
+  const held = Math.max(0, ...items.filter((i) => i !== song && i.t < endOf(song) - EPS).map(endOf));
+  return Math.max(newEnd, held) - Math.max(endOf(song), held);
+}
+
+function moveSong(items, song, t) {
+  return asBlocks(items, (packed) => {
+    const block = find(packed, song.id);
+    const after = packed.filter((i) => i.t >= endOf(block) - EPS);
+    const passed = after.some((i) => t >= endOf(i) - EPS); // 뒤의 것을 통째로 지나쳤으면 차례를 바꾼 것이다
+    const by = passed ? 0 : Math.max(0, ...after.map((i) => t + block.d - i.t));
+    return flowing.moveItem(shiftFrom(packed, endOf(block), by), song.id, t);
+  });
+}
+
+function removeSong(items, song) {
+  const by = tailShift(items, song, song.t);
+  return shiftFrom(items.filter((i) => i !== song), endOf(song), by);
+}
+
+// at에서 앞의 대사나 노래가 끝나고 바로 다음 노래가 시작하는지. 거기 적는 대사는 다음 노래의 앞에 들어간다
+function isBeforeSong(items, at) {
+  const same = (t) => Math.abs(t - at) < EPS;
+  const starts = (type) => items.some((i) => i.type === type && same(i.t));
+  return starts("song") && !starts("line") && items.some((i) => i.type !== "move" && same(endOf(i)));
+}
+
+function insertBeforeSong(items, lines, at) {
+  const d = Math.max(...lines.map((line) => line.d));
+  return { items: tidy([...shiftFrom(items, at, d), ...lines.map((line) => ({ ...line, t: at }))]), now: at + d };
+}
+
+// 막대를 넣고 고치고 옮기는 방법. 노래가 없는 장에서는 flowing과 똑같다
+export const mixed = {
+  insertItems(items, added, at) {
+    if (added.every((i) => i.type === "line") && isBeforeSong(items, at)) return insertBeforeSong(items, added, at);
+    return edit(items, at, (way, list) => way.insertItems(list, added, at));
+  },
+  insertAtLine: (items, old, added, at) => editItems(items, old[0]?.t ?? at, (way, list) => way.insertAtLine(list, old, added, at)),
+  replaceItems: (items, changed) => edit(items, find(items, changed[0].id).t, (way, list) => way.replaceItems(list, changed)),
+  resizeItem: (items, id, length) => editItems(items, find(items, id).t, (way, list) => way.resizeItem(list, id, length)),
+  removeItem(items, id) {
+    const item = find(items, id);
+    return isSong(item) ? removeSong(items, item) : editItems(items, item.t, (way, list) => way.removeItem(list, id));
+  },
+  moveItem(items, id, t) {
+    const item = find(items, id);
+    if (isSong(item)) return moveSong(items, item, t);
+    if (songAt(items, item.t) || songAt(items, t)) return anchored.moveItem(items, id, t);
+    return asBlocks(items, (list) => flowing.moveItem(list, id, t));
+  },
+};
+
+export const linesAfter = (items, t) => items.some((i) => i.type === "line" && i.t >= startFor(items, t) - EPS);
+
+// 새 노래가 시작할 수 있는 때. 다른 노래가 나오는 중이면 그 노래가 끝난 뒤다
+export function startFor(items, t) {
+  const playing = songAt(items, t);
+  return playing ? startFor(items, endOf(playing)) : t;
+}
+
+// push면 뒤의 것을 모두 노래가 끝난 뒤로 보낸다. 아니면 뒤의 것은 노래와 함께 하고, 겹치는 다음 노래만 민다
+export function addSong(items, song, at, push) {
+  const t = startFor(items, at);
+  const placed = { ...song, t };
+  if (push) return [placed, ...shiftFrom(items, t, song.d)];
+  const next = songsOf(items).find((s) => s.t >= t - EPS);
+  const by = next ? Math.max(0, endOf(placed) - next.t) : 0;
+  return [placed, ...(by > 0 ? shiftFrom(items, next.t, by) : items)];
+}
+
+// 같은 자리의 노래를 다른 파일로 바꾼다
+export function replaceSong(items, id, song) {
+  const old = find(items, id);
+  const by = tailShift(items, old, old.t + song.d);
+  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? { ...song, t: old.t } : i));
+}
+
+// ── 다듬기와 자르기 ──
+
+export const fileOf = (song) => song.file ?? song.id;
+export const fullOf = (song) => song.full ?? secondsAt(song.d); // 다듬지 않은 노래는 막대가 곧 파일의 길이다
+// 막대의 때(t)에 들리는 것이 파일의 몇 초인지
+export const fileSecond = (song, t) => (song.from ?? 0) + secondsAt(t - song.t);
+const SHORTEST = 0.5; // 이보다 짧은 노래 막대는 만들지 않는다
+
+// 노래의 한쪽 끝(side: "start" | "end")을 t로 옮긴 모양. 남은 소리는 제때 그대로 들린다
+export function trimmed(items, song, side, t) {
+  const from = song.from ?? 0;
+  const full = fullOf(song);
+  if (side === "end") {
+    const longest = timeAtSecond(full - from);
+    return { ...song, from, full, d: Math.min(longest, Math.max(SHORTEST, t - song.t)) };
+  }
+  const before = songsOf(items).filter((s) => s.id !== song.id && s.t < song.t).map(endOf);
+  const start = Math.min(endOf(song) - SHORTEST, Math.max(t, song.t - timeAtSecond(from), 0, ...before));
+  return { ...song, t: start, d: endOf(song) - start, from: Math.max(0, fileSecond(song, start)), full };
+}
+
+// 뒤를 다듬으면 뒤에 있는 것이 따라온다. 앞을 다듬으면 떠난 자리는 빈 시간으로 남는다
+export function trimSong(items, id, side, t) {
+  const old = find(items, id);
+  const song = trimmed(items, old, side, t);
+  const longer = endOf(song) - endOf(old);
+  const by = longer < 0 ? tailShift(items, old, endOf(song)) : longer;
+  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? song : i));
+}
+
+// 노래를 at에서 둘로 나눈다. 앞 조각이 이름표(id)를 지키고, 뒤 조각은 newId를 받는다. 끝에 너무 가까우면 null
+export const canSplit = (song, at) => at >= song.t + SHORTEST - EPS && at <= endOf(song) - SHORTEST + EPS;
+export function splitSong(items, id, at, newId) {
+  const song = find(items, id);
+  if (!canSplit(song, at)) return null;
+  const whole = { ...song, from: song.from ?? 0, full: fullOf(song) };
+  const right = { ...whole, id: newId, file: fileOf(song), t: at, d: endOf(song) - at, from: fileSecond(song, at) };
+  return items.flatMap((i) => (i.id === id ? [{ ...whole, d: at - song.t }, right] : [i]));
+}
+
+// b가 a에 붙어 있고 소리도 이어지는지. 나눈 채로 두면 끊지 않고 이어서 튼다
+export const isJoined = (a, b) => fileOf(a) === fileOf(b) && Math.abs(endOf(a) - b.t) < EPS && Math.abs(fileSecond(a, b.t) - fileSecond(b, b.t)) < EPS;
+
+// 다듬거나 나눈 노래의 없어진 파일을 다시 고른다. 같은 파일의 조각이 모두 새 파일(song)을 쓴다
+// 다듬지 않은 노래이거나 새 파일이 짧아서 조각이 모자라면 null
+export function relinkSong(items, id, song) {
+  const old = find(items, id);
+  const isPiece = (i) => isSong(i) && fileOf(i) === fileOf(old);
+  const full = secondsAt(song.d);
+  if (old.full === undefined || items.some((i) => isPiece(i) && fileSecond(i, endOf(i)) > full + 0.1)) return null;
+  return items.map((i) => (isPiece(i) ? { ...i, name: song.name, file: song.id, full } : i));
+}
+
+// 장마다 노래가 하나이던 때(act.music)의 공연을 새 모양으로 옮긴다. 그때의 노래는 늘 맨 앞에서 시작했다
+export function fillSongs(show) {
+  const fill = ({ music, ...act }) =>
+    music ? { ...act, items: [{ id: music.id, type: "song", name: music.name, t: 0, d: timeAtSecond(music.length) }, ...act.items] } : act;
+  return { ...show, acts: show.acts.map(fill) };
+}

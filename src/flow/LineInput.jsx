@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from "react";
+import { NOTE_KINDS } from "../model/notes.js";
+import { isEnter } from "../model/keys.js";
+
+const EXAMPLES = { direction: "예: 창밖을 본다", cue: "예: 천둥소리" };
+
+// 대사 칸. 고른 사람이 곧 말하는 사람이다. 아무도 고르지 않았으면 noteKind(지문이나 음향·조명)로 적는다
+// 고치는 중에 다른 곳을 누르면 onSave로 글만 저장한다
+export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }) {
+  const [text, setText] = useState("");
+  const wasEditing = useRef(false);
+  const draft = useRef(""); // 새 대사를 적다가 막대를 누르면 여기에 잠깐 둔다
+
+  // 대사 막대를 누르면 그 글이 나오고, 고치기가 풀리면 적던 글이 돌아온다
+  useEffect(() => {
+    if (editing && !wasEditing.current) draft.current = text;
+    if (editing) setText(editing.text);
+    else if (wasEditing.current) setText(draft.current);
+    wasEditing.current = Boolean(editing);
+  }, [editing?.id, editing?.text]);
+
+  function submit() {
+    if (!text.trim()) return;
+    onSubmit(text.trim());
+    setText("");
+  }
+
+  function saveEdited() {
+    if (!editing) return;
+    const next = text.trim();
+    if (!next) setText(editing.text); // 비운 채로 떠나면 원래 글로
+    else if (next !== editing.text) onSave(next);
+  }
+
+  return (
+    <form className="line-input" onSubmit={(e) => { e.preventDefault(); submit(); e.target.elements.line.focus(); }}>
+      <label htmlFor="line" className="tinted" style={{ "--color": owner?.color }}>
+        {owner ? `${owner.name}의 대사` : NOTE_KINDS[noteKind]}{editing && " 고치기"}
+      </label>
+      <input
+        id="line"
+        name="line"
+        autoComplete="off"
+        placeholder={owner ? "적고 Enter" : `${EXAMPLES[noteKind]} (인물을 누르면 그 사람의 대사가 돼요)`}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={saveEdited}
+        onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }} // 한글을 조합하는 중
+      />
+      <button>{editing ? "고치기" : "넣기"}</button>
+    </form>
+  );
+}
+
+// 이동 막대에 붙이는 메모. Enter를 누르거나 다른 곳을 누르면 저장한다
+export function MemoInput({ item, onSave }) {
+  return (
+    <label className="memo">
+      이동 메모{" "}
+      <input
+        key={`${item.id}-${item.memo}`}
+        defaultValue={item.memo}
+        placeholder="예: 뛰지 말고 천천히"
+        autoComplete="off"
+        onBlur={(e) => { if (e.target.value.trim() !== item.memo) onSave(e.target.value.trim()); }}
+        onKeyDown={(e) => { if (isEnter(e.nativeEvent)) e.target.blur(); }}
+      />
+    </label>
+  );
+}

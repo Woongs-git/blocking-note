@@ -1,0 +1,22 @@
+import IconButton from "../common/IconButton.jsx";
+import InlineForm from "../common/InlineForm.jsx";
+
+// 무대 왼쪽 위에 뜨는 묶음. 무엇을 골랐는지와, 그것으로 할 수 있는 일만 보여 준다
+// 무대 위에 떠 있어서, 나타나거나 사라져도 무대가 밀리지 않는다
+export default function PickBar({ name, color, actions, form, onCancel, onCloseForm }) {
+  if (form) {
+    return (
+      <div className="stage-tools pick-bar">
+        <InlineForm key={form.key} label={form.label} start={form.start} button={form.button} onSubmit={form.submit} onClose={onCloseForm} />
+      </div>
+    );
+  }
+  if (!name) return null;
+  return (
+    <div className="stage-tools pick-bar" role="group" aria-label={`고른 것: ${name}`}>
+      <b>{color && <i className="color-dot" style={{ background: color }} />}{name}</b>
+      {actions.map((a) => <button key={a.label} className={a.danger ? "danger" : undefined} aria-label={a.name} title={a.name} onClick={a.run}>{a.label}</button>)}
+      <IconButton shape="close" name="선택 취소" hint="Esc" onClick={onCancel} />
+    </div>
+  );
+}

@@ -1,0 +1,176 @@
+// 대본. 붙여넣은 글을 대사로 나누고, 대사 막대를 다시 대본처럼 읽는다.
+// 대본의 글은 따로 저장하지 않는다. 대사 막대가 곧 대본이다.
+import { EPS, lineLength, membersOf, removeItem, totalOf } from "./flow.js";
+import { namesIn, noteKind } from "./notes.js";
+import { addPeople, editAct } from "./show.js";
+
+const NAME = "[^:：()（）.?!…\"“”]{1,12}?";
+const ASIDE = "(?:[(（][^)）]*[)）])?"; // 이름 뒤의 (웃으며)
+// 이름을 적는 방식들. 쌍점, 탭이나 여러 칸, 이름만 있는 줄, 한 칸
+// 쌍점 양쪽이 모두 숫자면 "10:30" 같은 시각이다
+const COLON = new RegExp(`^(${NAME})\\s*(${ASIDE})\\s*(?:(?<!\\d)[:：]|[:：](?!\\d))\\s*(.*)$`);
+const GAP = new RegExp(`^(${NAME})(${ASIDE})(?:\\t|\\s{2,})\\s*(.+)$`);
+const ALONE = new RegExp(`^(${NAME})\\s*(${ASIDE})$`);
+const SPACE = new RegExp(`^([^\\s:：()（）.,?!…"“”]{1,12}?)(${ASIDE}) (.+)$`);
+
+const PAGE_NUMBER = /^[-–—\s]*\d{1,4}(\s*\/\s*\d{1,4})?[-–—\s]*$/;
+const INNER = /[(（[][^()（）[\]]*[)）\]]/g; // 안에 괄호가 더 없는 괄호
+// 괄호를 안쪽부터 모두 지웠을 때 남는 말이 없으면 지문이다. "(웃으며) 잘 지냈어 (운다)"는 대사다
+function isAside(text) {
+  const left = text.replace(INNER, "").trim();
+  return left === text.trim() ? false : left === "" || isAside(left);
+}
+const isOpenAside = (text) => /^[(（][^)）]*$/.test(text);
+
+const plain = (text) => text.replace(/\s/g, ""); // "민 수"와 "민수"는 같은 이름이다
+const sameName = (known, name) => known === name || (name.length >= 2 && known.endsWith(name)); // "김민석"과 "민석"
+
+// 줄에서 이름을 떼어 내는 함수를 고른다. 대본 하나는 한 가지 방식으로 적으니, 가장 많이 맞는 방식만 쓴다
+function chooseStyle(lines, known) {
+  const isKnown = (name) => known.some((k) => sameName(plain(k), plain(name)));
+
+  function style(pattern, isName) {
+    const counts = new Map(); // 이름 → 나온 횟수
+    for (const m of lines.map((l) => l.match(pattern)).filter(Boolean)) {
+      counts.set(plain(m[1]), (counts.get(plain(m[1])) ?? 0) + 1);
+    }
+    const names = new Set([...counts.keys()].filter((name) => /[^\d\s]/.test(name) && isName(name, counts.get(name))));
+    const read = (text) => {
+      const m = text.match(pattern);
+      return m && names.has(plain(m[1])) ? { name: m[1].trim(), text: `${m[2]} ${m[3] ?? ""}`.trim() } : null;
+    };
+    return { read, hits: lines.filter(read).length };
+  }
+
+  const repeated = (name, count) => isKnown(name) || count >= 2;
+  const styles = [
+    style(COLON, () => true),
+    style(GAP, repeated),
+    style(ALONE, repeated),
+  ];
+  const best = styles.reduce((top, s) => (s.hits > top.hits ? s : top));
+  // 한 칸은 보통 글에도 흔해서, 다른 방식보다 두 배 넘게 맞을 때만 고른다
+  const space = style(SPACE, (name, count) => isKnown(name) || count >= 3);
+  return (space.hits > best.hits * 2 ? space : best).read;
+}
+
+// 맥이나 PDF에서 복사한 한글은 "ㅁㅣㄴ"처럼 나뉘어 있을 수 있어서 합친다
+const linesOf = (source) => source.normalize("NFC").split(/\r\n|\r|\n/).map((l) => l.trim());
+
+// 쪽 번호로 보고 뺀 줄들. 숫자만 있는 대사일 수도 있어서 화면에 알려 준다
+export const pageNumbers = (source) => linesOf(source).filter((line) => PAGE_NUMBER.test(line));
+
+// 글 → [{ names: ["민수"], text: "어디 가?" }]. 이름이 없으면 지문이다. known: 이미 있는 배역의 이름
+export function parseScript(source, known = []) {
+  const lines = linesOf(source);
+  const spelled = new Map(known.map((name) => [plain(name), name])); // 띄어쓰기만 다르면 아는 이름이나 처음 나온 이름으로 적는다
+  const spell = (name) => spelled.get(plain(name)) ?? spelled.set(plain(name), name).get(plain(name));
+  const readName = chooseStyle(lines, known);
+  const rows = [];
+  let speaker = null; // 말하던 사람. 빈 줄이 나오면 끝난다
+
+  for (const text of lines) {
+    const last = rows.at(-1);
+    const waiting = speaker && last?.names === speaker && !last.text; // 이름만 나오고 대사는 아직
+    if (!text) {
+      if (!waiting) speaker = null;
+      continue;
+    }
+    if (PAGE_NUMBER.test(text)) continue;
+
+    const named = waiting ? null : readName(text);
+    if (named) {
+      speaker = named.name.split(/[,，/·&]/).map((n) => n.trim()).filter(Boolean).map(spell);
+      rows.push({ names: speaker, text: named.text });
+    } else if (last && last.names.length === 0 && isOpenAside(last.text)) {
+      last.text += ` ${text}`; // 여러 줄에 걸친 괄호
+    } else if (waiting) {
+      last.text = text;
+    } else if (isAside(text) || (isOpenAside(text) && (!speaker || /[.?!…]$/.test(last.text)))) {
+      rows.push({ names: [], text });
+    } else if (speaker && last.names === speaker) {
+      last.text += ` ${text}`; // 줄이 잘린 대사
+    } else {
+      rows.push({ names: speaker ?? [], text });
+    }
+  }
+  return rows.filter((row) => row.text);
+}
+
+// 쌍점 앞에 적지만 배역이 아닌 말
+const HEADINGS = ["등장인물", "나오는사람", "나오는사람들", "인물", "장소", "곳", "시간", "때", "배경", "무대", "조명", "음악", "음향", "효과음", "제목", "작가", "연출", "줄거리"];
+
+// 대본의 이름이 누구인지 짐작한다. 배역이나 그룹의 id, 머리말이면 "note"(지문), 없으면 "new"(새 배역)
+export function guessOwner(show, name) {
+  const everyone = [...show.groups, ...show.people];
+  const same = everyone.find((o) => plain(o.name) === plain(name));
+  if (same) return same.id;
+  if (HEADINGS.includes(plain(name))) return "note";
+  const similar = everyone.filter((o) => sameName(plain(o.name), plain(name)));
+  return similar.length === 1 ? similar[0].id : "new";
+}
+
+// 직접 고른 것(chosen)이 있으면 그것을, 없으면 짐작한 것을 쓴다. 고른 뒤에 그 배역이나 그룹을 지웠을 수도 있다
+export function ownerFor(show, name, chosen) {
+  const exists = ["new", "note"].includes(chosen) || [...show.groups, ...show.people].some((o) => o.id === chosen);
+  return exists ? chosen : guessOwner(show, name);
+}
+
+const NOTE_LENGTH = 1; // 지문은 말하는 시간이 없어서, 글이 길어도 짧게 둔다
+
+// 대본을 장의 맨 뒤에 대사 막대로 이어 붙인다. owners: { 이름: 배역이나 그룹의 id | "new" | "note"(지문) }
+export function insertScript(show, actIndex, rows, owners, newId) {
+  const used = new Set(rows.flatMap((row) => row.names));
+  const added = [...used].filter((name) => owners[name] === "new").map((name) => ({ id: newId(), name }));
+  const idOf = (name) => added.find((p) => p.name === name)?.id ?? owners[name];
+  const next = addPeople(show, added);
+
+  let t = totalOf(show.acts[actIndex].items);
+  const items = rows.flatMap((row) => {
+    const ids = [...new Set(row.names.map(idOf))].filter((id) => id !== "note");
+    const groups = next.groups.filter((g) => ids.includes(g.id));
+    const people = ids.filter((id) => !groups.some((g) => g.id === id || g.memberIds.includes(id)));
+    const speakers = [...groups.map((g) => ({ groupId: g.id, memberIds: g.memberIds })), ...people.map((personId) => ({ personId }))];
+
+    const isNote = speakers.length === 0;
+    const text = isNote && row.names.length > 0 ? `${row.names.join(", ")}: ${row.text}` : row.text;
+    const line = { type: "line", t, d: isNote ? NOTE_LENGTH : lineLength(text), text };
+    t += line.d;
+    return (isNote ? [{ personId: null, kind: noteKind(text, namesIn(next)) }] : speakers).map((who) => ({ id: newId(), ...line, ...who }));
+  });
+  return editAct(next, actIndex, (act) => ({ ...act, items: [...act.items, ...items] }));
+}
+
+const sameTime = (a, b) => Math.abs(a - b) < EPS;
+
+// 막대들을 대본의 줄로 읽는다. [{ id, t, lines, moves }]. 이동은 그때 하던 대사의 줄에 붙는다
+export function scriptRows(items) {
+  const inOrder = [...items].sort((a, b) => a.t - b.t);
+  const rows = [];
+  for (const line of inOrder.filter((i) => i.type === "line")) {
+    const together = rows.find((r) => sameTime(r.t, line.t) && r.lines[0].text === line.text); // 다 같이 하는 같은 말
+    if (together) together.lines.push(line);
+    else rows.push({ id: line.id, t: line.t, lines: [line], moves: [] });
+  }
+
+  const before = []; // 첫 대사보다 먼저 하는 이동
+  for (const move of inOrder.filter((i) => i.type === "move")) {
+    const started = rows.filter((r) => r.t <= move.t + EPS);
+    const latest = started.filter((r) => sameTime(r.t, started.at(-1).t));
+    const own = latest.find((r) => r.lines.some((l) => membersOf(l).some((id) => membersOf(move).includes(id))));
+    (own ?? latest[0])?.moves.push(move) ?? before.push(move);
+  }
+  return before.length > 0 ? [{ id: before[0].id, t: before[0].t, lines: [], moves: before }, ...rows] : rows;
+}
+
+// 두 줄(id)과 그 사이의 줄들. 어느 쪽을 먼저 눌러도 같다. 되돌리기로 없어진 줄이면 빈 목록이다
+export function rowsBetween(rows, from, to) {
+  const ends = [from, to].map((id) => rows.findIndex((r) => r.id === id));
+  return ends.includes(-1) ? [] : rows.slice(Math.min(...ends), Math.max(...ends) + 1);
+}
+
+// 대본의 줄들을 지운다. withMoves면 그 줄에 붙은 이동도 함께 지운다
+export function removeRows(items, rows, withMoves, remove = removeItem) {
+  const gone = rows.flatMap((row) => (withMoves ? [...row.lines, ...row.moves] : row.lines));
+  return gone.reduce((rest, item) => remove(rest, item.id), items);
+}

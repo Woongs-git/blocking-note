@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<!-- 연습용 화면: 세트 그리는 방법을 정하려고 써 보고 버리는 파일이다. 저장되지 않으며, 실제 앱 코드로 이어 쓰지 않는다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>연습용 화면 — 세트 그리기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 15px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; color: #24262e; background: #f4f4f0; user-select: none; -webkit-user-select: none; }
+  header { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #deded8; }
+  button, input { height: 32px; font: inherit; color: inherit; border-radius: 7px; }
+  button { padding: 0 11px; border: 1px solid transparent; background: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed="true"] { background: #24262e; color: #fff; }
+  .danger { color: #b3261e; }
+  input { border: 1px solid #aaa; padding: 0 8px; user-select: text; -webkit-user-select: text; }
+  input[type=number] { width: 66px; }
+  input[type=checkbox] { height: auto; }
+  .gap { flex: 1; }
+  main { position: relative; flex: 1; min-height: 0; }
+  svg { width: 100%; height: 100%; display: block; touch-action: none; }
+  svg.drawing, svg.drawing * { cursor: crosshair !important; }
+  #pick { position: absolute; left: 12px; top: 10px; display: flex; gap: 8px; align-items: center; padding: 5px 8px; background: #fff; border: 1px solid #ccc; border-radius: 9px; }
+  #pick[hidden] { display: none; }
+  #pick label { display: flex; gap: 4px; align-items: center; }
+  #name { width: 130px; }
+  #guide { position: absolute; left: 16px; bottom: 8px; margin: 0; font-weight: 600; }
+  svg text { text-anchor: middle; pointer-events: none; }
+  .shape { fill: #e9dfcf; stroke: #8a7350; stroke-width: 2; cursor: grab; }
+  .picked .shape { stroke: #24262e; stroke-width: 3; }
+  .label { font-size: 14px; font-weight: 600; fill: #4b3d26; }
+  .size { font-size: 14px; font-weight: 700; fill: #24262e; paint-order: stroke; stroke: #fff; stroke-width: 5px; }
+  .handle { fill: #fff; stroke: #24262e; stroke-width: 2; cursor: nwse-resize; }
+  .turn { cursor: grab; }
+  .draft { fill: #e9dfcf99; stroke: #24262e; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <b>대도구</b>
+  <button data-tool="box">▭ 네모</button>
+  <button data-tool="round">◯ 원</button>
+  <button data-tool="free">✎ 직접 그리기</button>
+  <label style="margin-left:10px"><input type="checkbox" id="snap" checked> 0.5미터에 맞추기</label>
+  <span class="gap"></span>
+  <button id="undo">되돌리기</button>
+</header>
+<main>
+  <svg id="stage" viewBox="-560 -70 1120 640" aria-label="위에서 내려다본 무대"></svg>
+  <div id="pick" hidden>
+    <input id="name" aria-label="이름" autocomplete="off">
+    <label>가로 <input id="w" type="number" min="0.1" max="20" step="0.1"> m</label>
+    <label>깊이 <input id="d" type="number" min="0.1" max="20" step="0.1"> m</label>
+    <label>방향 <input id="angle" type="number" step="15"> °</label>
+    <button id="copy">하나 더</button>
+    <button id="remove" class="danger">지우기</button>
+    <button id="close" aria-label="선택 취소">✕</button>
+  </div>
+  <p id="guide" aria-live="polite"></p>
+</main>
+<script>
+const S = 60, WIDTH = 12, DEPTH = 8; // 1미터 = 60칸
+const $ = (id) => document.getElementById(id);
+const svg = $("stage");
+const NAMES = { box: "네모", round: "원", free: "모양" };
+const GUIDES = {
+  box: "무대에서 끌어서 네모를 그리세요. 누르기만 하면 가로 2미터, 깊이 1미터로 놓여요",
+  round: "무대에서 끌어서 원을 그리세요. 누르기만 하면 지름 2미터로 놓여요",
+  free: "그림 그리듯 끌어서 모양을 그리세요. 각진 모양은 꼭짓점을 하나씩 누르고, 처음 점을 다시 누르면 끝나요",
+};
+// x, y는 가운데 자리(미터). points는 가운데가 0이고 크기가 1인 모양이라, 크기를 바꾸면 함께 늘어난다
+let pieces = [
+  { id: 1, name: "계단", shape: "box", x: -3.5, y: 6, w: 3, d: 1.5, angle: 0 },
+  { id: 2, name: "탁자", shape: "round", x: 2.5, y: 4, w: 1.5, d: 1.5, angle: 0 },
+];
+let nextId = 3, tool = null, pickedId = null, gesture = null, draft = null, corners = [], hover = null;
+const past = [];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const round = (v) => Math.round(v * 10) / 10;
+const picked = () => pieces.find((p) => p.id === pickedId);
+const remember = () => past.push(JSON.stringify(pieces));
+const snap = (v) => ($("snap").checked ? Math.round(v * 2) / 2 : v);
+const meters = (p) => `${round(p.w)} × ${round(p.d)}m`;
+
+function at(e, snapped) { // 화면 → 무대(미터)
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const x = clamp(p.x / S, -WIDTH / 2, WIDTH / 2), y = clamp((500 - p.y) / S, 0, DEPTH);
+  return snapped ? { x: snap(x), y: snap(y) } : { x, y };
+}
+function boxOf(a, b, shape) {
+  const min = $("snap").checked ? 0.5 : 0.1;
+  return { shape, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: Math.max(min, Math.abs(a.x - b.x)), d: Math.max(min, Math.abs(a.y - b.y)), angle: 0 };
+}
+function fromPoints(list) {
+  const xs = list.map((p) => p.x), ys = list.map((p) => p.y);
+  const a = { x: Math.min(...xs), y: Math.min(...ys) }, b = { x: Math.max(...xs), y: Math.max(...ys) };
+  const w = Math.max(0.1, b.x - a.x), d = Math.max(0.1, b.y - a.y), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  return { shape: "free", x, y, w, d, angle: 0, points: list.map((p) => [(p.x - x) / w, (y - p.y) / d]) };
+}
+function body(p, cls) {
+  const w = p.w * S, d = p.d * S;
+  if (p.shape === "round") return `<ellipse class="${cls}" rx="${w / 2}" ry="${d / 2}"/>`;
+  if (p.shape === "free") return `<polygon class="${cls}" stroke-linejoin="round" points="${p.points.map(([x, y]) => `${x * w},${y * d}`).join(" ")}"/>`;
+  return `<rect class="${cls}" x="${-w / 2}" y="${-d / 2}" width="${w}" height="${d}" rx="2"/>`;
+}
+const escape = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const place = (p) => `translate(${p.x * S} ${500 - p.y * S})`;
+
+function render() {
+  let out = `<rect x="${-WIDTH / 2 * S - 120}" y="${500 - DEPTH * S}" width="${WIDTH * S + 240}" height="${DEPTH * S}" fill="#dcdcd5"/>
+    <rect x="${-WIDTH / 2 * S}" y="${500 - DEPTH * S}" width="${WIDTH * S}" height="${DEPTH * S}" fill="#fff" stroke="#999"/>`;
+  for (let x = -WIDTH / 2 + 1; x < WIDTH / 2; x++) out += `<line x1="${x * S}" x2="${x * S}" y1="${500 - DEPTH * S}" y2="500" stroke="${x ? "#e3e3e3" : "#999"}" ${x ? "" : 'stroke-dasharray="6 5"'}/>`;
+  for (let y = 1; y < DEPTH; y++) out += `<line x1="${-WIDTH / 2 * S}" x2="${WIDTH / 2 * S}" y1="${500 - y * S}" y2="${500 - y * S}" stroke="#e3e3e3"/>`;
+  out += `<text x="0" y="12" fill="#555">업 (무대 안쪽)</text><text x="0" y="526" fill="#555">다운 (객석 쪽)</text><text x="-420" y="46" fill="#555">하수</text><text x="420" y="46" fill="#555">상수</text>`;
+  for (const p of pieces) {
+    const on = p.id === pickedId;
+    out += `<g data-id="${p.id}" class="${on ? "picked" : ""}" transform="${place(p)}"><g transform="rotate(${p.angle})">${body(p, "shape")}</g><text class="label" y="5">${escape(p.name)}</text></g>`;
+  }
+  // 크기를 가늠할 배역. 대도구보다 위에 보인다
+  for (const [name, x, y, color] of [["민수", -0.5, 3, "#c94a2c"], ["지영", 4.5, 2, "#3f69b0"]])
+    out += `<g transform="translate(${x * S} ${500 - y * S})" pointer-events="none"><circle r="21" fill="#fff" stroke="${color}" stroke-width="3"/><text y="5" font-size="13" font-weight="700">${name}</text></g>`;
+  const p = picked();
+  if (p && !tool) {
+    const w = p.w * S / 2, d = p.d * S / 2;
+    out += `<g transform="${place(p)} rotate(${p.angle})"><line y1="${-d}" y2="${-d - 30}" stroke="#24262e"/><circle class="handle turn" data-turn="1" cy="${-d - 34}" r="8"/>`;
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out += `<rect class="handle" data-corner="${i},${j}" x="${i * w - 6}" y="${j * d - 6}" width="12" height="12" rx="2"/>`;
+    out += `</g>`;
+    if (gesture?.corner) out += `<text class="size" x="${p.x * S}" y="${500 - p.y * S + 26}">${meters(p)}</text>`;
+  }
+  if (draft) out += `<g transform="${place(draft)}">${body(draft, "draft")}<text class="size" y="5">${meters(draft)}</text></g>`;
+  if (gesture?.trail || corners.length) {
+    const line = gesture?.trail && gesture.moved ? gesture.trail : [...corners, ...(hover ? [hover] : [])];
+    out += `<polyline class="draft" points="${line.map((q) => `${q.x * S},${500 - q.y * S}`).join(" ")}"/>`;
+    if (corners.length) out += `<circle cx="${corners[0].x * S}" cy="${500 - corners[0].y * S}" r="8" fill="#fff" stroke="#c94a2c" stroke-width="3" pointer-events="none"/>`;
+  }
+  svg.innerHTML = out;
+  svg.classList.toggle("drawing", Boolean(tool));
+  document.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tool === tool));
+  $("undo").disabled = past.length === 0;
+  $("pick").hidden = !p || Boolean(tool);
+  if (p) for (const key of ["name", "w", "d", "angle"]) if (document.activeElement !== $(key)) $(key).value = key === "name" ? p.name : round(p[key]);
+  $("guide").textContent = tool ? GUIDES[tool] : p ? "끌면 옮겨지고, 네 귀퉁이를 끌면 크기가, 위의 동그라미를 끌면 방향이 바뀌어요" : "위에서 모양을 고르거나, 무대의 대도구를 누르세요";
+}
+function choose(next) { tool = next; pickedId = null; draft = null; corners = []; hover = null; gesture = null; render(); }
+function add(piece) {
+  remember();
+  const id = nextId++;
+  pieces.push({ ...piece, id, name: piece.name ?? `${NAMES[piece.shape]} ${id}` });
+  choose(null);
+  pickedId = id;
+  render();
+  $("name").focus(); $("name").select(); // 그리자마자 이름을 적을 수 있게
+}
+function closeShape() { if (corners.length >= 3) add(fromPoints(corners)); }
+
+svg.addEventListener("pointerdown", (e) => {
+  if (e.button) return;
+  document.activeElement?.blur();
+  e.preventDefault();
+  svg.setPointerCapture(e.pointerId);
+  gesture = { pixel: [e.clientX, e.clientY], moved: false, from: at(e, true), raw: at(e) };
+  if (tool === "free") gesture.trail = [at(e)];
+  if (tool) return;
+  const id = Number(e.target.closest("[data-id]")?.dataset.id);
+  const corner = e.target.dataset.corner;
+  if (corner) gesture.corner = corner.split(",").map(Number);
+  else if (e.target.dataset.turn) gesture.turn = true;
+  else if (id) { pickedId = id; gesture.move = true; }
+  else pickedId = null;
+  if (picked()) gesture.start = { ...picked() };
+  render();
+});
+svg.addEventListener("pointermove", (e) => {
+  if (!gesture) { if (corners.length) { hover = at(e, true); render(); } return; }
+  const g = gesture;
+  if (!g.moved && Math.hypot(e.clientX - g.pixel[0], e.clientY - g.pixel[1]) < 5) return;
+  if (!g.moved) { g.moved = true; if (g.start) remember(); }
+  if (tool === "free") {
+    if (corners.length) return; // 꼭짓점을 찍는 중에는 끌어도 자유선을 그리지 않는다
+    const steps = e.getCoalescedEvents?.() ?? [];
+    for (const s of steps.length ? steps : [e]) { const q = at(s), last = g.trail.at(-1); if (Math.hypot(q.x - last.x, q.y - last.y) > 0.08) g.trail.push(q); }
+  } else if (tool) draft = boxOf(g.from, at(e, true), tool);
+  else if (g.start) {
+    const p = picked(), s = g.start, now = at(e);
+    if (g.move) { p.x = clamp(snap(s.x + now.x - g.raw.x), -WIDTH / 2, WIDTH / 2); p.y = clamp(snap(s.y + now.y - g.raw.y), 0, DEPTH); }
+    const rad = s.angle * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    if (g.turn) p.angle = (Math.round(Math.atan2(now.x - s.x, now.y - s.y) * 180 / Math.PI / 15) * 15 + 360) % 360;
+    if (g.corner) { // 맞은편 귀퉁이는 그대로 두고 잡은 귀퉁이만 옮긴다. 돌려 둔 것은 돌린 방향으로 잰다
+      const [i, j] = g.corner, dx = now.x - s.x, dy = s.y - now.y;
+      const min = $("snap").checked ? 0.5 : 0.1;
+      p.w = Math.max(min, snap(i * (dx * cos + dy * sin) + s.w / 2));
+      p.d = Math.max(min, snap(j * (-dx * sin + dy * cos) + s.d / 2));
+      const mx = i * (p.w - s.w) / 2, my = j * (p.d - s.d) / 2;
+      p.x = s.x + mx * cos - my * sin; p.y = s.y - (mx * sin + my * cos);
+    }
+  }
+  render();
+});
+svg.addEventListener("pointerup", (e) => {
+  const g = gesture;
+  if (!g) return;
+  gesture = null;
+  if (tool === "free") {
+    if (g.moved && !corners.length) { if (g.trail.length > 4) return add(fromPoints(g.trail)); }
+    else {
+      const q = at(e, true), first = corners[0];
+      if (first && corners.length >= 3 && Math.hypot(at(e).x - first.x, at(e).y - first.y) < 0.3) return closeShape();
+      const last = corners.at(-1);
+      if (!last || last.x !== q.x || last.y !== q.y) corners.push(q);
+    }
+  } else if (tool) {
+    if (g.moved && draft) return add(draft);
+    return add({ shape: tool, x: g.from.x, y: g.from.y, w: 2, d: tool === "box" ? 1 : 2, angle: 0 });
+  }
+  render();
+});
+svg.addEventListener("pointercancel", () => { gesture = null; draft = null; render(); });
+
+document.querySelectorAll("[data-tool]").forEach((b) => { b.onclick = () => choose(tool === b.dataset.tool ? null : b.dataset.tool); });
+let editing = null; // 한 칸을 고치는 동안은 되돌리기 한 번으로 묶는다
+for (const key of ["name", "w", "d", "angle"]) {
+  $(key).onfocus = () => { editing = null; };
+  $(key).oninput = () => {
+    const p = picked(), v = $(key).value;
+    if (!p || !v.trim() || (key !== "name" && !Number.isFinite(Number(v))) || ((key === "w" || key === "d") && Number(v) < 0.1)) return;
+    if (editing !== key) { remember(); editing = key; }
+    p[key] = key === "name" ? v : key === "angle" ? Number(v) : Math.min(20, Number(v));
+    render();
+  };
+  $(key).onblur = render;
+  $(key).onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $(key).blur(); };
+}
+function undo() { if (past.length) { pieces = JSON.parse(past.pop()); if (!picked()) pickedId = null; render(); } }
+function remove() { if (picked()) { remember(); pieces = pieces.filter((p) => p.id !== pickedId); pickedId = null; render(); } }
+$("undo").onclick = undo;
+$("remove").onclick = remove;
+$("close").onclick = () => { pickedId = null; render(); };
+$("copy").onclick = () => { const p = picked(); add({ ...p, x: clamp(p.x + 0.5, -WIDTH / 2, WIDTH / 2), y: clamp(p.y - 0.5, 0, DEPTH) }); };
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { document.activeElement?.blur(); return choose(null); }
+  if (e.target.matches("input:not([type=checkbox])")) return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); if (corners.length) { corners.pop(); render(); } else remove(); }
+  if (e.key === "Enter" && corners.length) { e.preventDefault(); closeShape(); }
+  if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ") { e.preventDefault(); undo(); }
+});
+render();
+</script>
+</body>
+</html>
