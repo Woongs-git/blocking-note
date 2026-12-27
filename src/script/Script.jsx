@@ -2,8 +2,9 @@ import IconButton from "../common/IconButton.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EPS, membersOf, moversOf } from "../model/flow.js";
 import { pathOf } from "../model/act.js";
+import { isCommand } from "../model/keys.js";
 import { NOTE_KINDS } from "../model/notes.js";
-import { rowsBetween, scriptRows } from "../model/script.js";
+import { NO_ROWS, pickRows, rowsBetween, scriptRows } from "../model/script.js";
 import { positionLabel } from "../model/stage.js";
 
 // 대본 칸. 줄을 누르고 무대에 그리면 그 대사에서 움직인다
@@ -24,8 +25,15 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
 
   // Shift를 누른 채 누르면, 마지막에 그냥 누른 줄부터 그 줄까지 모두 잡는다
   const anchor = useRef(null);
-  function clickRow(row, shift) {
-    if (!shift) {
+  // ⌘(Ctrl)를 누른 채 누르면, 잡아 둔 줄에 그 줄만 더하거나 뺀다
+  function clickRow(row, e) {
+    if (isCommand(e)) {
+      const ids = rows.filter((r) => isHeld(r) || r.lines.includes(pickedItem)).map((r) => r.id);
+      const next = pickRows(rows, { ids }, row.id, { toggle: true });
+      anchor.current = row.id;
+      return onPickRows(rows.filter((r) => next.ids.includes(r.id)));
+    }
+    if (!e.shiftKey) {
       anchor.current = row.id;
       return onPickRow(row);
     }
@@ -41,23 +49,20 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
     currentRow.current?.scrollIntoView({ block: "nearest" });
   }, [current?.id, current?.moves.length]);
 
-  // ── 여러 줄 지우기. 첫 줄과 끝 줄을 누르면 그 사이가 모두 골라진다 ──
+  // ── 줄 지우기. 누르면 그 줄만, Shift면 거기까지 모두, ⌘(Ctrl)면 하나씩 더하고 뺀다 ──
   const [erasing, setErasing] = useState(false);
-  const [range, setRange] = useState(null); // [처음 누른 줄, 나중에 누른 줄]의 id
+  const [picked, setPicked] = useState(NO_ROWS);
   const [withMoves, setWithMoves] = useState(true);
-  const chosen = range ? rowsBetween(rows, ...range) : [];
+  const chosen = rows.filter((r) => picked.ids.includes(r.id)); // 누른 순서와 상관없이 대본 순서
   const chosenMoves = chosen.flatMap((r) => r.moves).length;
   const erasable = chosen.some((r) => r.lines.length > 0) || (withMoves && chosenMoves > 0);
 
   function startErasing() {
     onStartErase();
-    setRange(null);
+    setPicked(NO_ROWS);
     setWithMoves(true);
     setErasing(true);
   }
-
-  // 한 줄만 골라져 있으면 거기까지 늘리고, 아니면 새로 고른다
-  const chooseRow = (id) => setRange(chosen.length === 1 ? [range[0], id] : [id, id]);
 
   function erase() {
     onErase(chosen, withMoves);
@@ -66,21 +71,21 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
 
   if (erasing) {
     return (
-      <section className="script" aria-label="대본 지우기">
+      <section className="script" aria-label="대본 삭제">
         <header className="erasing">
-          <p>{chosen.length === 0 ? "지울 첫 줄을 누르세요" : chosen.length === 1 ? "끝 줄도 누르면 그 사이가 모두 골라져요" : `${chosen.length}줄을 골랐어요`}</p>
+          <p>{chosen.length === 0 ? "삭제할 줄 선택" : chosen.length === 1 ? "이어서: Shift+클릭, 하나씩: ⌘(Ctrl)+클릭" : `${chosen.length}줄 선택됨`}</p>
           {/* 늘 보이게 둔다. 고른 뒤에 나타나면 줄이 밀려서 누를 자리가 어긋난다 */}
-          <label><input type="checkbox" checked={withMoves} onChange={(e) => setWithMoves(e.target.checked)} /> 붙어 있는 이동도 함께 지우기{chosenMoves > 0 && ` (${chosenMoves}개)`}</label>
+          <label><input type="checkbox" checked={withMoves} onChange={(e) => setWithMoves(e.target.checked)} /> 붙어 있는 이동도 함께 삭제{chosenMoves > 0 && ` (${chosenMoves}개)`}</label>
           <div>
-            <button disabled={rows.length === 0} onClick={() => setRange([rows[0].id, rows.at(-1).id])}>전체 고르기</button>
-            <button className="danger" disabled={!erasable} onClick={erase}>{chosen.length > 0 ? `${chosen.length}줄 지우기` : "지우기"}</button>
-            <button onClick={() => setErasing(false)}>그만두기</button>
+            <IconButton shape="checks" name="전체 고르기" text="전체 고르기" className="labeled" disabled={rows.length === 0} onClick={() => setPicked({ ids: rows.map((r) => r.id), from: rows[0].id })} />
+            <IconButton shape="trash" name="고른 줄 삭제" text={chosen.length > 0 ? `${chosen.length}줄 삭제` : "삭제"} className="labeled danger" disabled={!erasable} onClick={erase} />
+            <IconButton shape="close" name="그만두기" className="icon" onClick={() => setErasing(false)} />
           </div>
         </header>
         <ol>
           {rows.map((row) => (
             <li key={row.id} className={chosen.includes(row) ? "chosen" : ""}>
-              <button className={row.lines.some(ownerOf) ? "words" : "words note"} aria-pressed={chosen.includes(row)} onClick={() => chooseRow(row.id)}>
+              <button className={row.lines.some(ownerOf) ? "words" : "words note"} aria-pressed={chosen.includes(row)} onClick={(e) => setPicked(pickRows(rows, picked, row.id, { shift: e.shiftKey, toggle: isCommand(e) }))}>
                 {row.lines.map(ownerOf).filter(Boolean).map((o) => <b key={o.id} className="tinted" style={{ "--color": o.color }}>{o.name}</b>)}
                 {row.lines[0]?.text}
                 {row.moves.length > 0 && <small> → 이동 {row.moves.length}개</small>}
@@ -97,18 +102,18 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
       <header>
         <h2>대본</h2>
         <span className="space" />
-        {rows.length > 0 && <button onClick={startErasing}>지우기</button>}
-        <button aria-label="대본 넣기" title="대본 넣기" onClick={onAdd}>+<span className="wide"> 대본 넣기</span></button>
+        {rows.length > 0 && <IconButton shape="trash" name="대본 삭제" text={<span className="wide">삭제</span>} className="labeled" onClick={startErasing} />}
+        <IconButton shape="addScript" name="대본 넣기" text={<span className="wide">대본 넣기</span>} className="labeled" onClick={onAdd} />
         <IconButton shape="hidePanel" name="대본 숨기기" className="icon" onClick={onHide} />
       </header>
-      {rows.length === 0 && <p className="empty">대본의 글자를 복사해서 넣으면 대사가 여기에 나와요. 줄을 누르고 무대에 길을 그리면, 그 대사에서 움직여요.</p>}
+      {rows.length === 0 && <p className="empty">‘대본 넣기’로 대사 추가. 줄 선택 후 무대에 길을 그리면 그 대사에 이동 추가</p>}
       <ol>
         {rows.map((row) => {
           const owners = row.lines.map(ownerOf).filter(Boolean);
           return (
             <li key={row.id} ref={row === current ? currentRow : null} className={[row === current && "current", isHeld(row) && "held"].filter(Boolean).join(" ")}>
               {row.lines.length > 0 && (
-                <button className={owners.length ? "words" : "words note"} aria-current={row === current} onClick={(e) => clickRow(row, e.shiftKey)}>
+                <button className={owners.length ? "words" : "words note"} aria-current={row === current} onClick={(e) => clickRow(row, e)}>
                   {owners.map((o) => <b key={o.id} className="tinted" style={{ "--color": o.color }}>{o.name}</b>)}
                   {row.lines[0].kind === "cue" && <small className="cue">{NOTE_KINDS.cue}</small>}
                   {row.lines[0].text}

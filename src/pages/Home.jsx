@@ -38,10 +38,10 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
     if (!file) return;
     const text = file.size > BIGGEST ? "" : await file.text().catch(() => "");
     const show = readShowFile(text, crypto.randomUUID(), shows.map((s) => s.title));
-    if (!show) return setMessage("블로킹 노트에서 내보낸 공연 파일이 아니에요. ‘블로킹.json’으로 끝나는 파일을 골라 주세요");
+    if (!show) return setMessage("블로킹 노트 공연 파일이 아님. ‘블로킹.json’으로 끝나는 파일 선택");
     onImport(show);
     const hasMusic = show.acts.some((act) => songsOf(act.items).length > 0);
-    setMessage(`‘${show.title}’ 공연을 불러왔어요.${hasMusic ? " 음악 소리는 파일에 없어서, 이 브라우저에 없는 음악은 공연을 열고 음악 막대를 눌러 같은 음원을 골라 주세요" : ""}`);
+    setMessage(`‘${show.title}’ 공연 불러옴.${hasMusic ? " 음악 소리는 포함되지 않음. 음악이 없으면 공연의 음악 막대를 눌러 음원 선택" : ""}`);
   }
 
   return (
@@ -52,7 +52,7 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
         <p className="about">배우가 언제, 어디로 걷는지<br />무대 위에 그려 두세요</p>
         <div className="starts">
           <button className="main" onClick={() => setCreating(true)}>+ 새 공연</button>
-          <label className="file-button" title="내보낸 공연 파일을 열어요. 원래 있던 공연은 그대로예요">
+          <label className="file-button" title="내보낸 공연 파일 열기 (기존 공연은 유지)">
             불러오기
             <input type="file" accept=".json,application/json" onChange={importFile} />
           </label>
@@ -61,9 +61,9 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
         <div className="home-notice" aria-live="polite">
           {message && <p>{message}</p>}
           {removed.map((show) => (
-            <p key={show.id}>‘{show.title}’ 공연을 지웠어요. <button onClick={() => onRestore(show)}>되살리기</button></p>
+            <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
           ))}
-          {removed.length === 0 && shows.length === 0 && <p>아직 공연이 없어요. ‘+ 새 공연’을 눌러 첫 공연을 만들어 보세요.</p>}
+          {removed.length === 0 && shows.length === 0 && <p>공연 없음. ‘+ 새 공연’으로 추가</p>}
         </div>
 
         {shows.length > 0 && <h2>내 공연</h2>}
@@ -80,8 +80,8 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
               )}
               <div className="tools">
                 <IconButton shape="pencil" name={`${show.title} 이름 바꾸기`} onClick={() => setRenamingId(show.id)} />
-                <IconButton shape="download" name={`${show.title} 내보내기`} hint="파일로 내려받아요. 음악 소리는 들어 있지 않아요" onClick={() => { download(show); setMessage(`‘${show.title}’ 공연을 파일로 내보냈어요. 음악 소리는 들어 있지 않아요`); }} />
-                <IconButton shape="trash" name={`${show.title} 지우기`} onClick={() => onRemove(show)} />
+                <IconButton shape="download" name={`${show.title} 내보내기`} hint="파일로 저장, 음악 소리 제외" onClick={() => { download(show); setMessage(`‘${show.title}’ 공연을 파일로 내보냄. 음악 소리 제외`); }} />
+                <IconButton shape="trash" name={`${show.title} 삭제`} onClick={() => onRemove(show)} />
               </div>
             </li>
           ))}

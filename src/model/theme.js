@@ -1,6 +1,12 @@
 // 화면 색. 색 묶음은 styles.css 맨 위에 있다
 const KEY = "blocking-note-theme";
-export const THEMES = { backstage: "백스테이지", studio: "연습실" };
+// 이름표(studio, backstage)는 예전에 고른 색이 이어지게 그대로 둔다
+export const THEMES = { studio: "대본", theater: "극장", backstage: "다크" };
+
+export function nextTheme(theme) {
+  const names = Object.keys(THEMES);
+  return names[(names.indexOf(theme) + 1) % names.length];
+}
 
 export function readTheme(storage) {
   try {

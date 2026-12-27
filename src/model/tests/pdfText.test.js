@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPdfText, isUnreadable, joinPages, pageLines } from "../pdfText.js";
+import { addPdfText, isUnreadable, joinPages, markCuts, pageLines } from "../pdfText.js";
 
 // 글자 크기가 10인 조각. x, y는 종이 위의 자리이고 y는 위로 갈수록 크다
 const piece = (str, x, y, width = str.length * 10) => ({ str, width, height: 10, transform: [10, 0, 0, 10, x, y] });
@@ -57,4 +57,35 @@ test("가져온 글을 직접 고쳤으면 지우지 않고 뒤에 잇는다", (
   expect(addPdfText("", "", "새 글")).toBe("새 글");
   expect(addPdfText("전에 가져온 글", "전에 가져온 글", "새 글")).toBe("새 글");
   expect(addPdfText("고친 글\n", "전에 가져온 글", "새 글")).toBe("고친 글\n\n새 글");
+});
+
+// 줄들을 종이에 놓고 읽는다. "|"로 끝나는 줄은 낱말 가운데서 끊긴 줄(빈칸이 안 그려짐), 나머지는 뒤에 빈칸이 그려진 줄
+const read = (lines, end = () => 200) => {
+  const pieces = lines.map((line, i) => piece(line.replace("|", ""), 0, 700 - i * 15, end(i)));
+  return joinPages([pageLines(markCuts(pieces, lines.map((line) => (line.endsWith("|") ? line.slice(0, -1) : `${line} `)).join("")))]);
+};
+
+test("줄이 낱말 가운데서 끊겼으면 다음 줄을 빈칸 없이 잇는다", () => {
+  expect(read(["수업을 하는데 끝|", "나고 나면 머리가", "아파. 훌륭한 사|", "람이죠."])).toBe("수업을 하는데 끝나고 나면 머리가\n아파. 훌륭한 사람이죠.");
+});
+
+test("쪽이 바뀌는 자리에서 끊긴 낱말도 붙인다", () => {
+  const page = (lines) => pageLines(markCuts(lines.map((l, i) => piece(l.trim(), 0, 700 - i * 15, 200)), lines.join("")));
+  expect(joinPages([page(["하나 ", "둘 ", "겁니"]), page(["다. 그래 ", "셋 ", "넷 "])])).toBe("하나\n둘\n겁니다. 그래\n셋\n넷");
+  expect(joinPages([page(["하나", "둘", "셋"]), page(["넷 ", "다섯 ", "여섯 "])])).toBe("하나둘셋넷\n다섯\n여섯"); // 빈칸으로 끝난 줄이 다른 쪽에 있어도 안다
+});
+
+test("끊긴 낱말인지 확실하지 않으면 줄을 그대로 둔다", () => {
+  const same = (lines, end) => expect(read(lines, end)).toBe(lines.join("\n").replaceAll("|", ""));
+  same(["우리 집에|", "가자 이제|", "그래 좋아|", "응|"]); // 빈칸이 그려진 줄이 없는 PDF
+  same(["하나|", "둘|", "셋|", "넷|", "다섯|", "여섯"]); // 우연히 하나만 있는 PDF
+  same(["우리 집에|", "가자 이제", "그래 좋아", "응"], (i) => 100 + i * 20); // 줄 끝이 들쭉날쭉한 PDF
+  same(["가자 이제", "그래 좋아", "우리 집에.|", "가자"]); // 문장이 끝난 줄
+  same(["가자 이제", "그래 좋아", "우리 집에|", "[민수] 가자"]); // 다음 줄이 이름
+  same(["가자 이제", "그래 좋아", "우리 집에|", "민수: 가자"]);
+});
+
+test("그려진 글자와 꺼낸 글자가 다르면 아무 줄도 끊긴 것으로 보지 않는다", () => {
+  const pieces = [piece("안녕", 0, 700)];
+  expect(markCuts(pieces, "반가워")).toEqual(pieces);
 });

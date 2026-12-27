@@ -28,26 +28,26 @@ export default function SongBar({ song, shape, sound, muted, picked, unit, step,
       {wave && <Wave sizes={wave} width={timeAtSecond(wave.length / PER_SECOND) * unit} left={-skipped} />}
       <button
         aria-label={`음악 ${song.name}`}
-        title={missing ? "누르면 파일을 다시 골라요" : "끌면 그 안의 이동과 함께 옮겨져요. 양 끝을 끌면 앞뒤를 덜어 내요\nS를 누르면 ‘지금’에서 둘로 나뉘고, Delete를 누르면 빠져요"}
+        title={missing ? "누르기: 파일 다시 선택" : "끌기: 안의 이동과 함께 이동\n양 끝 끌기: 앞뒤 자르기\nS: ‘지금’에서 나누기 / Delete: 삭제"}
         onPointerDown={missing ? (e) => onGrab(e, onOpen) : undefined}
         onKeyDown={onKey(missing ? onOpen : onPick)}
       >
-        {missing ? `${song.name}: 파일이 없어요. 눌러서 다시 골라 주세요` : <>♪<span className="song-title"> {song.name}</span></>}
+        {missing ? `${song.name}: 파일 없음. 눌러서 다시 선택` : <>♪<span className="song-title"> {song.name}</span></>}
       </button>
       {marks.map((mark, i) => (
         <button
           key={mark.at}
           className="mark"
           style={{ left: (mark.t - t) * unit, maxWidth: ((marks[i + 1]?.t ?? t + d) - mark.t) * unit - 2 }}
-          title={`${mark.name}: 누르면 ‘지금’이 여기로 와요. 고치려면 이름표 버튼을 누르세요`}
+          title={`${mark.name}: 누르기: ‘지금’을 여기로 이동 / 수정: 이름표 버튼`}
           onPointerDown={(e) => onGrab(e, () => onPressMark(mark))}
           onKeyDown={onKey(() => onPressMark(mark))}
         >
           {mark.name}
         </button>
       ))}
-      {wide && <i className="grip start" title="끌면 노래의 앞을 덜어 내요" onPointerDown={(e) => onGrabEnd(e, "start")} />}
-      {wide && <i className="grip" title="끌면 노래의 뒤를 덜어 내요" onPointerDown={(e) => onGrabEnd(e, "end")} />}
+      {wide && <i className="grip start" title="끌기: 앞부분 자르기" onPointerDown={(e) => onGrabEnd(e, "start")} />}
+      {wide && <i className="grip" title="끌기: 뒷부분 자르기" onPointerDown={(e) => onGrabEnd(e, "end")} />}
     </div>
   );
 }

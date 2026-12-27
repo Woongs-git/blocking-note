@@ -23,6 +23,21 @@ export function wrapText(text, width, maxLines) {
   return lines.length > maxLines ? [...lines.slice(0, maxLines - 1), `${lines[maxLines - 1]}…`] : lines;
 }
 
+// 줄들을 count줄씩 나눈다. 뒤에 글이 더 있으면 끝에 …을 붙인다
+export function pagesOf(rows, count) {
+  const pages = [];
+  for (let i = 0; i < rows.length; i += count) pages.push(rows.slice(i, i + count));
+  return pages.map((page, i) => (i < pages.length - 1 ? [...page.slice(0, -1), `${page.at(-1)}…`] : page));
+}
+
+// 대사를 share(0~1)만큼 말했을 때 보여 줄 쪽. 글이 많은 쪽을 오래 보여 준다
+// 5를 더하는 것은 몇 글자만 남은 쪽도 읽을 틈을 주려는 것이다
+export function pageAt(pages, share) {
+  const weights = pages.map((rows) => rows.reduce((sum, row) => sum + textWidth(row), 5));
+  let left = share * weights.reduce((sum, w) => sum + w, 0);
+  return pages.find((_, i) => (left -= weights[i]) < 0) ?? pages.at(-1);
+}
+
 // t에 하고 있는 말. bubbles는 말풍선마다 대사 막대들(다 같이 하는 같은 말은 하나로), notes는 지문·음향·조명
 export function speechAt(items, t) {
   const running = items.filter((i) => i.type === "line" && i.t <= t + EPS && endOf(i) > t + EPS).sort((a, b) => a.t - b.t);

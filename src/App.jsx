@@ -5,8 +5,8 @@ import { createShow } from "./model/show.js";
 import { useShows } from "./pages/useShows.js";
 
 const WARNINGS = {
-  broken: "읽지 못한 기록이 있어서 목록에서 뺐어요. 원본은 지우지 않고 따로 남겨 두었어요.",
-  unavailable: "지금은 저장할 수 없어요. 창을 닫으면 적은 내용이 사라져요.",
+  broken: "읽을 수 없는 기록을 목록에서 제외함. 원본은 따로 보관됨",
+  unavailable: "저장할 수 없음. 창을 닫으면 작성한 내용이 사라짐",
 };
 
 // 주소 뒤의 "#공연id". 새로고침과 뒤로 가기가 저절로 된다

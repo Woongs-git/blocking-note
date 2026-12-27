@@ -1,7 +1,7 @@
 // 대본 칸의 폭(픽셀)과, 숨겼는지
 import { clamp } from "./stage.js";
 
-export const PANEL = { start: 320, min: 170, stage: 480 }; // stage는 무대에 꼭 남겨 둘 폭
+export const PANEL = { start: 320, min: 170, stage: 590 }; // stage는 장 색인표, 무대, 도구창에 꼭 남겨 둘 폭
 
 export const panelWidth = (width, windowWidth) => clamp(width, PANEL.min, Math.max(PANEL.min, windowWidth - PANEL.stage));
 
@@ -45,10 +45,4 @@ export function readFlow(text) {
   } catch {
     return { height: null, unit: FLOW.unit, hidden: false, folded: false }; // height가 null이면 창 높이의 4분의 1
   }
-}
-
-// 버튼들의 세로 위치를 받아, 첫 줄에 몇 개가 들어갔는지 센다
-export function firstRow(tops) {
-  const next = tops.findIndex((top) => top > tops[0]);
-  return next === -1 ? tops.length : next;
 }

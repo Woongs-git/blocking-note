@@ -7,9 +7,9 @@ export default function BarTip({ name, color, text, isLine, spot }) {
       <b><i className="color-dot" style={{ background: color }} />{name}</b>
       <p>{parts.map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part))}</p>
       <ul>
-        <li>끌면 옮겨져요{isLine && ". 위아래로 끌면 다른 줄로 가요"}</li>
-        <li>오른쪽 끝을 끌면 길이가 바뀌어요</li>
-        <li>Shift를 누른 채 끌면 여러 개를 함께 잡아요</li>
+        <li>끌기: 이동{isLine && " (위아래: 다른 줄로)"}</li>
+        <li>오른쪽 끝 끌기: 길이 조절</li>
+        <li>Shift+끌기: 여러 개 선택</li>
       </ul>
     </div>
   );

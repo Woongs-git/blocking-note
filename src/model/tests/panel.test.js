@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FLOW, PANEL, changeUnit, fitUnit, unitFor, dragFlow, flowHeight, panelWidth, readFlow, readPanel, firstRow } from "../panel.js";
+import { FLOW, PANEL, changeUnit, fitUnit, unitFor, dragFlow, flowHeight, panelWidth, readFlow, readPanel } from "../panel.js";
 
 test("대본 칸은 버튼이 들어갈 만큼은 넓고, 무대가 보일 만큼만 넓어진다", () => {
   expect(panelWidth(400, 1280)).toBe(400);
@@ -45,12 +45,6 @@ test("아래 칸을 끝까지 줄이면 적는 칸이 접히고, 올리면 다�
   expect(dragFlow(0, 900)).toEqual({ height: FLOW.min, folded: true });
   expect(dragFlow(open - 30, 900).folded).toBe(true); // 화살표 키 한 번(30)으로도 접히고
   expect(dragFlow(FLOW.min + 30, 900).folded).toBe(false); // 펴진다
-});
-
-test("첫 줄에 들어간 버튼의 수를 센다", () => {
-  expect(firstRow([5, 5, 5])).toBe(3); // 모두 한 줄
-  expect(firstRow([5, 5, 44, 44, 83])).toBe(2); // 세 줄로 넘어감
-  expect(firstRow([])).toBe(0);
 });
 
 test("긴 노래도 막대 칸에 한 번에 들어오는 길이를 고른다", () => {

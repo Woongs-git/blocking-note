@@ -6,7 +6,7 @@ import { listenWheel } from "../common/wheel.js";
 import { endOf, membersOf, moversOf, snapTime } from "../model/flow.js";
 import { PIECE_COLOR } from "../stage/Piece.jsx";
 import { NOTE_KINDS, isNote, placesFor } from "../model/notes.js";
-import { isInView, leftFor } from "../model/follow.js";
+import { isInView, leftFor, speechAt, topFor } from "../model/follow.js";
 import { clockText, secondsAt, tickStep, ticksOf, timeAtSecond } from "../model/music.js";
 import { canSplit, fileSecond, isSong, markAt, songAt, songsOf, trimmed } from "../model/songs.js";
 import { changeUnit } from "../model/panel.js";
@@ -107,6 +107,22 @@ export default function Flow({
     if (left !== box.scrollLeft) box.scrollLeft = left;
   }
 
+  // 재생 중에 말하는 사람의 줄이 가려져 있으면 보이게 한다. 줄의 순서는 그대로다
+  const speech = playing ? speechAt(act.items, now) : undefined;
+  function topForSpeech(box) {
+    const row = speech && rows.current.querySelector(`[data-row="${CSS.escape(keyOf(speech))}"]`);
+    if (!row) return box.scrollTop;
+    const ruler = rows.current.querySelector(".ruler").offsetHeight;
+    return topFor({ top: box.scrollTop, height: box.clientHeight, ruler }, { top: row.offsetTop, height: row.offsetHeight });
+  }
+  function showSpeech() {
+    const box = scroller.current;
+    const top = topForSpeech(box);
+    if (top !== box.scrollTop) box.scrollTop = top;
+  }
+  // 그리자마자 옮긴다. 늦으면 noticeScroll이 손으로 넘긴 것으로 안다
+  useLayoutEffect(() => { if (isPinned.current) showSpeech(); }, [speech?.id]);
+
   const lastNow = useRef(now);
   useEffect(() => {
     const jumped = Math.abs(now - lastNow.current) > 0.5; // 버튼으로 넘긴 것. 재생은 조금씩 간다
@@ -115,7 +131,9 @@ export default function Flow({
   }, [now]);
 
   function noticeScroll(e) {
-    if (playing && isPinned.current && !isInView(viewOf(e.currentTarget), nowAt)) pin(false);
+    const box = e.currentTarget;
+    const hidden = !isInView(viewOf(box), nowAt) || Math.abs(topForSpeech(box) - box.scrollTop) > 1; // 1픽셀은 반올림
+    if (playing && isPinned.current && hidden) pin(false);
   }
 
   // 누른 곳으로 "지금"을 옮긴다
@@ -385,7 +403,7 @@ export default function Flow({
               name={pinned ? "‘지금’ 따라가기 끄기" : "‘지금’ 따라가기"}
               className="pin"
               aria-pressed={pinned}
-              onClick={() => { if (!pinned) showNow(); pin(!pinned); }}
+              onClick={() => { if (!pinned) { showNow(); showSpeech(); } pin(!pinned); }}
             />
           </div>
           <div className="lane" onPointerDown={scrub}>
@@ -425,7 +443,7 @@ export default function Flow({
             ))}
             {!playing && !drag && !naming && songNow && sounds[songNow.id]?.status !== "missing" && now < endOf(songNow) - 0.001 && (
               <div className="song-tools" style={{ left: Math.max(now * unit + 5, songNow.t * unit + 40) }} onPointerDown={(e) => e.stopPropagation()}>
-                <IconButton shape="tag" name={markAt(songNow, now) ? "이름표 고치기" : "여기에 이름표 붙이기"} hint="전주, 1절, 후렴" onClick={() => setNaming({ song: songNow, t: now, name: markAt(songNow, now)?.name ?? "" })} />
+                <IconButton shape="tag" name={markAt(songNow, now) ? "이름표 수정" : "여기에 이름표 붙이기"} hint="전주, 1절, 후렴" onClick={() => setNaming({ song: songNow, t: now, name: markAt(songNow, now)?.name ?? "" })} />
                 {canSplit(songNow, now) && <IconButton shape="cut" name="여기서 음악을 둘로 나누기" hint="S" onClick={onSplitSong} />}
               </div>
             )}

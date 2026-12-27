@@ -28,20 +28,20 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
 
     if (redrawsGroup) {
       changeItems((items) => replaceItems(items, [{ ...pickedItem, path, d: moveLength(path, paceOf(pickedItem)) }]));
-      say("함께 가는 길을 다시 그렸어요");
+      say("함께 가는 길 다시 그림");
     } else if (asGroup) {
       const item = { id: newId(), type: "move", groupId: asGroup.id, memberIds: asGroup.memberIds, d, memo: "", path };
       changeItems((items) => insertItems(items, [fitGroupMove(item, insertItems(items, [item], now).items, movers.at(-1))], now));
-      say(`${asGroup.name}: 대형 그대로 움직여요`);
+      say(`${asGroup.name}: 대형을 유지하며 이동`);
     } else {
       const old = redrawTargets(act.items, movers, pickedItem?.id);
       if (old) {
         changeItems((items) => replaceItems(items, old.map((i) => ({ ...i, path: pathOfMover(i.personId, path), d: moveLength(path, paceOf(i)) }))));
-        say(`${namesOf(movers)}: 길을 다시 그렸어요`);
+        say(`${namesOf(movers)}: 길 다시 그림`);
       } else {
         const added = movers.map((id) => ({ id: newId(), type: "move", personId: id, d, memo: "", path: pathOfMover(id, path) }));
         changeItems((items) => insertItems(items, added, now));
-        say(`${namesOf(movers)}: 길을 그렸어요. 동시에 움직일 사람이 있으면, 방금 생긴 막대를 누르고 그리세요`);
+        say(`${namesOf(movers)}: 길 추가함. 동시 이동: 새 막대 선택 후 다른 인물 그리기`);
       }
     }
     setPicked(null);
@@ -72,11 +72,11 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
       changeItems(() => ({ items: result, now: onLine ? at : at + base.d }));
       if (!onLine) setPicked(null);
       else if (at > now) setPicked({ kind: "item", id: items[0].id });
-      say(`${name}: ${redraws ? "함께 가는 길을 다시 그렸어요" : at > now ? "앞의 이동이 끝난 뒤에 함께 출발해요" : "이 대사에서 함께 움직여요"}`);
+      say(`${name}: ${redraws ? "함께 가는 길 다시 그림" : at > now ? "앞 이동이 끝난 뒤 함께 출발" : "이 대사에서 함께 이동"}`);
     } else {
       changeItems((items) => insertItems(items, fit(added, insertItems(items, added, now).items), now));
       setPicked(null);
-      say(`${name}: 함께 움직여요`);
+      say(`${name}: 함께 이동`);
     }
     select(movers, asGroup?.id, pieceIds);
   }
@@ -112,9 +112,9 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     const name = asGroup?.name ?? namesOf(movers);
     if (at > now) {
       setPicked({ kind: "item", id: added[0].id }); // 이어서 또 그리면 이 길을 다시 그린다
-      say(`${name}: 앞의 이동이 끝난 뒤에 출발해요`);
-    } else if (old.length > 0) say(`${name}: 길을 다시 그렸어요`);
-    else say(`${name}: 이 대사에서 움직여요. 함께 움직일 사람이 있으면 이어서 그리세요`);
+      say(`${name}: 앞 이동이 끝난 뒤 출발`);
+    } else if (old.length > 0) say(`${name}: 길 다시 그림`);
+    else say(`${name}: 이 대사에서 이동. 함께 이동할 인물은 이어서 그리기`);
     select(movers, asGroup?.id);
   }
 

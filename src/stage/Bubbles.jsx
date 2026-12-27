@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { bubbleSpot, chooseSide, speechAt, textWidth, wrapText } from "../model/bubble.js";
+import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/bubble.js";
 import { endOf, membersOf } from "../model/flow.js";
 
 const FONT = 10; // styles.css의 .bubble 글자 크기와 같아야 한다
 const LINE = 13; // 줄 높이
 const PAD = 5;
 const WIDTH = 13; // 한 줄에 들어가는 글자 수
+const ROWS = 2; // 한 번에 보여 주는 줄 수. 긴 대사는 이만큼씩 넘어간다
 const SAMPLES = 12; // 대사 하나를 이만큼 나눠서 본다. 드문드문 보면 걷는 도중에 남을 가리는 것을 놓친다
 
 // 지금 하는 대사를 말하는 사람 옆에, 지문과 효과는 무대 위쪽에 띄운다
@@ -32,7 +33,7 @@ export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, 
   // 재생 중에는 1초에 60번 그리지만, 하는 대사가 그대로면 전에 정한 것을 쓴다
   const speaking = bubbles.flat().map((line) => line.id).join();
   const chosen = useMemo(chooseSides, [show, act, speaking, scale, backstage, view.x, view.y, view.width, view.height]);
-  const placed = chosen.map((bubble) => ({ ...bubble, box: boxAt(bubble, now) }));
+  const placed = chosen.map((bubble) => ({ ...bubble, rows: pageAt(bubble.pages, (at - bubble.t) / bubble.d), box: boxAt(bubble, now) }));
 
   function chooseSides() {
     const done = []; // 먼저 놓은 말풍선. 뒤의 것이 이것도 피한다
@@ -44,13 +45,13 @@ export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, 
     const owners = lines.map(ownerOf).filter(Boolean);
     const speakers = [...new Set(lines.flatMap(membersOf))];
     const name = speakers.length > 1 ? owners.map((o) => o.name).join("·") : null;
-    const rows = wrapText(lines[0].text, WIDTH, 2);
+    const pages = pagesOf(wrapText(lines[0].text, WIDTH, Infinity), ROWS);
     const size = {
-      width: Math.max(...rows.map(textWidth), Math.min(WIDTH, textWidth(name ?? "") * 0.85), 1.5) * FONT + PAD * 2,
-      height: (rows.length + (name ? 1 : 0)) * LINE + PAD * 1.4,
+      width: Math.max(...pages.flat().map(textWidth), Math.min(WIDTH, textWidth(name ?? "") * 0.85), 1.5) * FONT + PAD * 2,
+      height: (pages[0].length + (name ? 1 : 0)) * LINE + PAD * 1.4,
     };
 
-    const { t } = lines[0];
+    const { t, d } = lines[0];
     const last = Math.min(...lines.map(endOf));
     const ys = speakers.map((id) => spotAt(id, t).y);
     const gap = (Math.max(...ys) - Math.min(...ys)) / 2 + dotSize + 11; // 여럿이면 앞뒤로 선 만큼 더 띄운다
@@ -58,7 +59,7 @@ export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, 
       at: middle(speakers, time),
       others: [...show.people.map((p) => dotBox(p.id, time)), ...done.map((b) => boxAt(b, time)), ...walkDots(time).map(({ x, y }) => ({ x: x - 10, y: y - 10, width: 20, height: 20 }))],
     }));
-    return { id: lines[0].id, rows, name, size, speakers, gap, side: chooseSide(size, moments, gap, bounds), color: owners[0]?.color ?? "#777" };
+    return { id: lines[0].id, t, d, pages, name, size, speakers, gap, side: chooseSide(size, moments, gap, bounds), color: owners[0]?.color ?? "#777" };
   }
 
   return (

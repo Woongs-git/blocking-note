@@ -1,3 +1,4 @@
+import IconButton from "../common/IconButton.jsx";
 import { BPM, readBpm, readFirstBeat } from "../model/metronome.js";
 import { fullOf } from "../model/songs.js";
 
@@ -26,17 +27,19 @@ export default function MetronomeBar({ song, onBpm, onFirstBeat, onFirstBeatNow 
     return next.toFixed(2);
   }
   return (
-    <div className="metronome-bar" role="group" aria-label="박자">
-      <span title="네 박마다 첫 박이 세게 울려요">4/4</span>
-      <button aria-label="느리게" title="느리게" disabled={bpm <= BPM.min} onClick={() => onBpm(bpm - 1)}>−</button>
-      <label title="1분에 몇 박인지"><NumberInput key={song.id} text={String(bpm)} name="1분에 몇 박" mode="numeric" onSave={saveBpm} /> 박</label>
-      <button aria-label="빠르게" title="빠르게" disabled={bpm >= BPM.max} onClick={() => onBpm(bpm + 1)}>+</button>
-      <span className="first-beat">첫 박</span>
-      <button aria-label="첫 박을 앞으로" title="첫 박을 조금 앞으로" disabled={firstBeat <= 0} onClick={() => onFirstBeat(Math.max(0, firstBeat - NUDGE))}>−</button>
-      <label><NumberInput key={song.id} text={firstBeat.toFixed(2)} name="첫 박이 노래의 몇 초인지" mode="decimal" onSave={saveFirstBeat} /> 초</label>
-      <button aria-label="첫 박을 뒤로" title="첫 박을 조금 뒤로" onClick={() => onFirstBeat(firstBeat + NUDGE)}>+</button>
-      <button title="‘지금’을 노래의 첫 박으로 정해요. 재생 중에도 눌러요" onClick={onFirstBeatNow}>여기가 첫 박</button>
-      <span className="song-name" title={song.name}>♪</span>
+    <div className="metronome-bar" role="group" aria-label={`${song.name}의 박자`}>
+      <div className="stepper" title={`${song.name}: 1분에 몇 박인지 (4/4박자)`}>
+        <button aria-label="느리게" title="느리게" disabled={bpm <= BPM.min} onClick={() => onBpm(bpm - 1)}>−</button>
+        <label><NumberInput key={song.id} text={String(bpm)} name="1분에 몇 박" mode="numeric" onSave={saveBpm} />박</label>
+        <button aria-label="빠르게" title="빠르게" disabled={bpm >= BPM.max} onClick={() => onBpm(bpm + 1)}>+</button>
+      </div>
+      <span title="메트로놈이 울리기 시작하는 곳">첫 박</span>
+      <div className="stepper">
+        <button aria-label="첫 박을 앞으로" title="첫 박을 조금 앞으로" disabled={firstBeat <= 0} onClick={() => onFirstBeat(Math.max(0, firstBeat - NUDGE))}>−</button>
+        <label><NumberInput key={song.id} text={firstBeat.toFixed(2)} name="첫 박이 노래의 몇 초인지" mode="decimal" onSave={saveFirstBeat} />초</label>
+        <button aria-label="첫 박을 뒤로" title="첫 박을 조금 뒤로" onClick={() => onFirstBeat(firstBeat + NUDGE)}>+</button>
+        <IconButton shape="flag" name="‘지금’을 첫 박으로" hint="재생 중에도 가능" text="지금" className="labeled" onClick={onFirstBeatNow} />
+      </div>
     </div>
   );
 }

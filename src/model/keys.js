@@ -5,5 +5,8 @@ export const isEnter = ({ key, isComposing, keyCode }) => key === "Enter" && !is
 const NOT_TEXT = ["checkbox", "radio", "file", "button", "submit", "range"];
 export const isTextField = ({ tagName, type }) => tagName === "TEXTAREA" || (tagName === "INPUT" && !NOT_TEXT.includes(type));
 
-// 화면에 적을 키 이름. 맥의 ⌥(Option)와 윈도우의 Alt는 같은 키(e.altKey)이고 이름만 다르다
-export const keyNames = (userAgent) => (/Mac/.test(userAgent) ? { alt: "⌥", undo: "⌘Z" } : { alt: "Alt", undo: "Ctrl+Z" });
+// 맥의 ⌘(metaKey)와 윈도우의 Ctrl(ctrlKey)은 하는 일이 같다
+export const isCommand = (e) => e.metaKey || e.ctrlKey;
+
+// 화면에 적을 키 이름
+export const keyNames = (userAgent) => (/Mac/.test(userAgent) ? { command: "⌘", undo: "⌘Z" } : { command: "Ctrl", undo: "Ctrl+Z" });

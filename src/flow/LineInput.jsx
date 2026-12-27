@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import IconButton from "../common/IconButton.jsx";
 import { NOTE_KINDS } from "../model/notes.js";
 import { isEnter } from "../model/keys.js";
 import { PACES, paceOf } from "../model/path.js";
@@ -36,19 +37,19 @@ export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }
   return (
     <form className="line-input" onSubmit={(e) => { e.preventDefault(); submit(); e.target.elements.line.focus(); }}>
       <label htmlFor="line" className="tinted" style={{ "--color": owner?.color }}>
-        {owner ? `${owner.name}의 대사` : NOTE_KINDS[noteKind]}{editing && " 고치기"}
+        {owner ? `${owner.name}의 대사` : NOTE_KINDS[noteKind]}{editing && " 수정"}
       </label>
       <input
         id="line"
         name="line"
         autoComplete="off"
-        placeholder={owner ? "적고 Enter" : `${EXAMPLES[noteKind]} (인물을 누르면 그 사람의 대사가 돼요)`}
+        placeholder={owner ? "입력 후 Enter" : `${EXAMPLES[noteKind]} (인물 선택 시 그 인물의 대사)`}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={saveEdited}
         onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }} // 한글을 조합하는 중
       />
-      <button>{editing ? "고치기" : "넣기"}</button>
+      <IconButton shape={editing ? "pencil" : "enter"} name={editing ? "수정" : "넣기"} hint="Enter" text={editing ? "수정" : "넣기"} className="labeled" />
     </form>
   );
 }

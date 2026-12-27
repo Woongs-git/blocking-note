@@ -3,7 +3,7 @@ import Bubbles from "./Bubbles.jsx";
 import Piece, { PIECE_COLOR, PieceHandles, PieceSketch } from "./Piece.jsx";
 import StageFloor from "./StageFloor.jsx";
 import Rulers from "./Ruler.jsx";
-import { ZoomButtons } from "./StageZoom.jsx";
+import { ViewTools } from "./StageZoom.jsx";
 import { pathOf, positionAt } from "../model/act.js";
 import { listenWheel } from "../common/wheel.js";
 import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/camera.js";
@@ -11,6 +11,7 @@ import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow.js";
 import { isTextField } from "../model/keys.js";
 import { distance, finishPath, isBehind, pointAlong, trimEnd } from "../model/path.js";
 import { boxPiece, fullPiece, isHandleBelow, movePiece, outlinePiece, readyPiece, resizePiece, sizeText, snapPoint, turnPiece } from "../model/piece.js";
+import { isCommand } from "../model/keys.js";
 import { BACK, clamp, clampOffset, clampPoint, idsInBox, positionLabel } from "../model/stage.js";
 
 const DRAG_PIXELS = 5; // 이보다 적게 움직이면 클릭
@@ -18,7 +19,7 @@ const POINT_GAP = 0.1; // 길에 점을 찍는 간격(미터)
 const MISS = 0.3; // 가장자리를 살짝 벗어난 클릭까지는 무대로 봐 준다(미터)
 const CLOSE = 14; // 첫 꼭짓점에서 이만큼 가까이 누르면 모양을 닫는다(그림의 칸)
 const HANDLE = 44; // 대도구를 돌리는 손잡이가 나온 길이(그림의 칸)
-const TOOL_GUIDE = { aim: "크게 볼 곳을 끌어서 네모로 감싸세요", hand: "끌면 무대가 옮겨져요. 다시 그리려면 손을 한 번 더 누르세요" };
+const TOOL_GUIDE = { aim: "끌기: 확대할 영역 지정", hand: "끌기: 무대 이동 / 손 버튼 다시 누르기: 그리기로 복귀" };
 
 // 손이 빠르면 브라우저가 여러 번의 움직임을 하나로 묶는다. 묶인 것을 풀어 모두 읽는다
 function stepsOf(e) {
@@ -28,7 +29,7 @@ function stepsOf(e) {
 
 export default function Stage({
   show, act, now, selected, joined, pickedItem, pickedPiece, pushing, playing, grid, gridSize, stepping, drawing, snap, backstage,
-  onPick, onPickMany, onDraw, onPlace, onClickFloor, onClickOutside, onPickPiece, onJoinPiece, onPushPiece, onChangePiece, onDrawPiece, onStopDrawing, onDragText, onToggleGrid, onGridSize, onToggleBackstage, children,
+  onPick, onPickMany, onDraw, onPlace, onClickFloor, onClickOutside, onPickPiece, onJoinPiece, onPushPiece, onChangePiece, onDrawPiece, onStopDrawing, onDragText, onToggleGrid, onGridSize, onToggleBackstage, adds, children,
 }) {
   const { stage } = show;
   const back = backstage ? BACK : 0; // 화면에 보이는 백스테이지의 깊이
@@ -82,7 +83,7 @@ export default function Stage({
     if (!drawing || tool) return;
     function onKey(e) {
       const typing = isTextField(e.target) || e.target.closest?.("dialog, select");
-      const isBack = e.key === "Delete" || e.key === "Backspace" || ((e.metaKey || e.ctrlKey) && e.code === "KeyZ");
+      const isBack = e.key === "Delete" || e.key === "Backspace" || (isCommand(e) && e.code === "KeyZ");
       if (typing) return;
       if (e.key === "Escape") {
         cancel();
@@ -101,8 +102,8 @@ export default function Stage({
     if (corners.length >= 3) onDrawPiece(outlinePiece(corners));
   }
 
-  // 휠을 굴리거나 두 손가락을 벌리면 가리킨 곳을 기준으로 확대한다. 그리는 중에는 움직이지 않는다
-  // 트랙패드로 미는 것과 마우스 휠은 브라우저에서 똑같아 보여서, 위아래는 둘 다 확대로, 옆은 옮기기로 쓴다
+  // 두 손가락을 벌리거나 ⌘(Ctrl)+휠이면 가리킨 곳을 기준으로 확대하고, 두 손가락으로 밀면 옮긴다. 그리는 중에는 움직이지 않는다
+  // 마우스 휠은 브라우저에서 트랙패드로 미는 것과 똑같아 보여서, 휠만 굴려도 옮겨진다
   useEffect(() => {
     const svg = svgRef.current;
     function zoom(factor, e) {
@@ -114,16 +115,13 @@ export default function Stage({
     }
     return listenWheel(svg, {
       onPinch: zoom,
-      onScroll(dx, dy, e) {
-        if (Math.abs(dx) <= Math.abs(dy)) zoom(Math.exp(-clamp(dy * 0.008, -0.08, 0.08)), e);
-        else if (!gesture.current) setCamera((c) => moveView(c, { x: dx / svg.getScreenCTM().a, y: 0 }, seen));
+      onScroll(dx, dy) {
+        const pixel = svg.getScreenCTM().a; // 그림의 한 칸이 화면에서 몇 픽셀인지
+        if (!gesture.current) setCamera((c) => moveView(c, { x: dx / pixel, y: dy / pixel }, seen));
         return true;
       },
     });
   }, [seen.width, seen.depth, seen.wing, seen.wingLeft, seen.wingRight]);
-
-  // 버튼은 보이는 범위의 한가운데를 기준으로 확대한다
-  const zoomBy = (times) => setCamera((c) => zoomAt(c, c.zoom * times, { x: view.width / 2, y: view.height / 2 }, seen));
 
   // 1미터가 그림에서 scale칸. 확대하면 scale만 커지고 점과 글자의 크기는 그대로다. 그림(SVG)은 y가 아래로 커지므로 업 방향을 뒤집는다.
   const scale = stageScale(seen) * view.zoom;
@@ -172,7 +170,7 @@ export default function Stage({
     svgRef.current.setPointerCapture(e.pointerId); // 점을 벗어나도 계속 따라오게
     // 고른 사람 중 하나를 잡으면 모두 함께, 고르지 않은 사람을 잡으면 그 사람만 움직인다
     const piece = handle ? pickedPiece : act.setPieces.find((p) => p.id === pieceId);
-    const push = piece && !handle && !e.altKey && piece.id === pushing; // 자리를 바꾸는 대신 움직이는 길을 그린다
+    const push = piece && !handle && !isCommand(e) && piece.id === pushing; // 자리를 바꾸는 대신 움직이는 길을 그린다
     const together = selected.includes(personId) || (!handle && joined.includes(pieceId)); // 함께 고른 배역과 대도구
     const movers = together ? selected : personId ? [personId] : [];
     const carried = together ? joined : [];
@@ -181,7 +179,7 @@ export default function Stage({
       handle,
       piece: piece && shownPiece(piece),
       push,
-      place: e.altKey, // ⌥(Alt)를 누른 채 끌면 길을 그리지 않고 시작 자리를 옮긴다
+      place: isCommand(e), // ⌘(Ctrl)를 누른 채 끌면 길을 그리지 않고 시작 자리를 옮긴다
       together,
       movers,
       carried,
@@ -449,7 +447,10 @@ export default function Stage({
         )}
       </svg>
       <Rulers svgRef={svgRef} view={view} scale={scale} stage={stage} />
-      <ZoomButtons grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={backstage} onToggleBackstage={onToggleBackstage} zoom={view.zoom} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onZoom={zoomBy} onFull={() => setCamera(FULL)} />
+      <div className="tool-side" role="group" aria-label="무대 도구">
+        {adds}
+        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={backstage} onToggleBackstage={onToggleBackstage} zoom={view.zoom} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onFull={() => setCamera(FULL)} />
+      </div>
       {children}
     </div>
   );

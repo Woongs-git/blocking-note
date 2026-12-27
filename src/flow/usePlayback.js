@@ -5,7 +5,7 @@ import { isJoined, songAt } from "../model/songs.js";
 
 // 재생. 시간이 흐르는 만큼 "지금"을 옮기고, 노래 안에서는 소리에 맞춘다
 export function usePlayback({ act, total, setNow, say }, music) {
-  const [speed, setSpeed] = useState(0); // 0 멈춤, 0.5 절반 빠르기, 1 재생, 2 두 배로 앞으로, -2 두 배로 뒤로
+  const [speed, setSpeed] = useState(0); // 0 멈춤, 0.5 절반 빠르기, 1 재생, 2~4 빠르게 앞으로, -2~-4 빠르게 뒤로
   const playFrom = useRef(0); // 재생을 시작한 "지금"
   const playStart = useRef(0); // 재생을 시작한 진짜 시각
   const restart = useRef(null); // 재생하는 중에 다른 때로 건너뛴다
@@ -24,7 +24,7 @@ export function usePlayback({ act, total, setNow, say }, music) {
       cancelAnimationFrame(frame);
       const mine = ++turn;
       song = songIdAt(from);
-      if (song) await music.play(from, speed).catch(() => { if (mine === turn) say("음악 소리를 내지 못했어요. 움직임만 보여 드려요"); });
+      if (song) await music.play(from, speed).catch(() => { if (mine === turn) say("음악 재생 실패. 움직임만 재생"); });
       else music.stop();
       if (mine !== turn) return;
       playFrom.current = from;
@@ -49,7 +49,7 @@ export function usePlayback({ act, total, setNow, say }, music) {
       setNow(heard);
       if (at.done) {
         setSpeed(0);
-        say(speed < 0 ? "처음까지 왔어요" : "끝까지 봤어요");
+        say(speed < 0 ? "처음에 도달" : "재생 끝");
       } else frame = requestAnimationFrame(tick);
     }
     restart.current = start;

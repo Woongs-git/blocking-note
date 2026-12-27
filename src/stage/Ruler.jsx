@@ -45,7 +45,7 @@ export default function Rulers({ svgRef, view, scale, stage }) {
           </g>
         ))}
       </svg>
-      <span className="measure-unit" title="자의 숫자는 미터예요">m</span>
+      <span className="measure-unit" title="단위: 미터">m</span>
     </>
   );
 }

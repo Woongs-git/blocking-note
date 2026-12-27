@@ -15,7 +15,7 @@ export default function PickBar({ name, color, actions, form, onCancel, onCloseF
   return (
     <div className="stage-tools pick-bar" role="group" aria-label={`고른 것: ${name}`}>
       <b>{color && <i className="color-dot" style={{ background: color }} />}{name}</b>
-      {actions.map((a) => <button key={a.label} className={a.danger ? "danger" : undefined} aria-label={a.name} title={a.name} onClick={a.run}>{a.label}</button>)}
+      {actions.map((a) => <IconButton key={a.label} shape={a.shape} name={a.name ?? a.label} text={a.label} className={a.danger ? "labeled danger" : "labeled"} onClick={a.run} />)}
       <IconButton shape="close" name="선택 취소" hint="Esc" onClick={onCancel} />
     </div>
   );

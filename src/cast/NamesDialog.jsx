@@ -15,9 +15,9 @@ export default function NamesDialog({ onSubmit, onClose }) {
   }
 
   return (
-    <Modal title="배역 이름을 적어 주세요" onClose={onClose}>
+    <Modal title="배역 이름 입력" onClose={onClose}>
       <form onSubmit={submit}>
-        <p>여러 명이면 쉼표로 나눠요.<br />앙상블은 <b>앙상블 10명</b>처럼 적으면 한 그룹으로 만들어요.</p>
+        <p>여러 명은 쉼표로 구분<br /><b>앙상블 10명</b>처럼 입력하면 한 그룹으로 추가</p>
         <input
           className="wide"
           aria-label="배역 이름"

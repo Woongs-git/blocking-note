@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isEnter, isTextField, keyNames } from "../keys.js";
+import { isCommand, isEnter, isTextField, keyNames } from "../keys.js";
 
 test("한글을 조합하는 중의 Enter는 무시한다", () => {
   expect(isEnter({ key: "Enter", isComposing: false, keyCode: 13 })).toBe(true);
@@ -17,6 +17,12 @@ test("글자를 적는 칸만 자판을 양보한다. 체크 칸과 버튼은 �
 });
 
 test("키 이름은 쓰는 컴퓨터에 맞게 보여 준다", () => {
-  expect(keyNames("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")).toEqual({ alt: "⌥", undo: "⌘Z" });
-  expect(keyNames("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")).toEqual({ alt: "Alt", undo: "Ctrl+Z" });
+  expect(keyNames("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")).toEqual({ command: "⌘", undo: "⌘Z" });
+  expect(keyNames("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")).toEqual({ command: "Ctrl", undo: "Ctrl+Z" });
+});
+
+test("맥의 ⌘와 윈도우의 Ctrl을 같은 키로 받는다", () => {
+  expect(isCommand({ metaKey: true, ctrlKey: false })).toBe(true);
+  expect(isCommand({ metaKey: false, ctrlKey: true })).toBe(true);
+  expect(isCommand({ metaKey: false, ctrlKey: false, altKey: true, shiftKey: true })).toBe(false);
 });

@@ -7,7 +7,7 @@ export default function MembersDialog({ group, people, onSubmit, onClose }) {
 
   return (
     <Modal title={`${group.name} 구성원`} onClose={onClose}>
-      <p>바꾼 뒤에 만드는 막대부터 적용돼요. 이미 만든 막대는 그대로예요.</p>
+      <p>변경 후 만드는 막대부터 적용. 기존 막대는 유지</p>
       <div className="member-checks">
         {people.map((p) => (
           <label key={p.id}>
@@ -17,7 +17,7 @@ export default function MembersDialog({ group, people, onSubmit, onClose }) {
       </div>
       <button className="main" disabled={ids.length < 2} onClick={() => { onSubmit(ids); onClose(); }}>저장하기</button>{" "}
       <button onClick={onClose}>취소</button>
-      {ids.length < 2 && <span className="problem"> 두 명 이상 골라 주세요</span>}
+      {ids.length < 2 && <span className="problem"> 두 명 이상 선택</span>}
     </Modal>
   );
 }

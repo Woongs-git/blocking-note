@@ -1,6 +1,5 @@
 // 흐름 막대의 자리 계산. 무대는 모른다.
 // 막대: t에 시작해서 d만큼 이어진다. type은 "move"(이동), "line"(대사, 지문, 음향·조명), "song"(노래)
-import { clamp } from "./stage.js";
 
 export const EPS = 1e-6; // 소수 계산은 아주 조금 어긋날 수 있어서, 이만큼은 같은 때로 본다
 
@@ -107,17 +106,28 @@ export function redrawTargets(items, ids, pickedId) {
   return found.every(Boolean) ? found : null;
 }
 
-export const lineLength = (text) => clamp(text.length * 0.2 + 0.5, 1.3, 5);
+// 짧은 대사는 말하는 만큼(1초에 여섯 글자쯤). 5를 넘는 긴 대사는 넘는 만큼의 5분의 1만 늘린다
+// 동선을 보려는 것이라, 긴 대사를 다 기다리면 너무 느리다
+export function lineLength(text) {
+  const spoken = Math.max(1.3, text.length * 0.2 + 0.5);
+  return spoken <= 5 ? spoken : 5 + (spoken - 5) / 5;
+}
 
 const PLAY_SPEED = 1.3; // 1초에 가는 만큼
 export const secondsAt = (t) => t / PLAY_SPEED;
 export const timeAtSecond = (seconds) => seconds * PLAY_SPEED;
 
 // 빠르기마다 화면에 보여 줄 안내 글
-const SPEED_TEXTS = { 0.5: "절반 빠르기로 가는 중이에요", 1: "재생 중이에요", 2: "두 배 빠르게 가는 중이에요", [-2]: "두 배 빠르게 뒤로 가는 중이에요" };
-export const speedText = (speed) => SPEED_TEXTS[speed];
+export function speedText(speed) {
+  if (speed === 1) return "재생 중";
+  return `${Math.abs(speed)}배속 ${speed < 0 ? "되감는" : "재생"} 중`;
+}
 
-// speed: 0.5는 절반, 1은 보통, 2는 두 배, -2는 두 배로 뒤로
+// 빠르기 버튼을 누를 때마다 다음 빠르기로 간다. 끝까지 갔으면 보통 빠르기(1)로 돌아온다
+const SPEEDS = { slow: [0.5], forward: [2, 3, 4], rewind: [-2, -3, -4] };
+export const nextSpeed = (speed, button) => [...SPEEDS[button], 1][SPEEDS[button].indexOf(speed) + 1];
+
+// speed: 0.5는 절반, 1은 보통, 2~4는 그만큼 빠르게, 음수는 뒤로
 export function playTime(from, elapsedMs, total, speed = 1) {
   const now = from + (elapsedMs / 1000) * PLAY_SPEED * speed;
   if (speed < 0) return now <= 0 ? { now: 0, done: true } : { now, done: false };

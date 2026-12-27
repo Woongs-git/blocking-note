@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bubbleSpot, chooseSide, speechAt, wrapText } from "../bubble.js";
+import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, wrapText } from "../bubble.js";
 import { line } from "./fixtures.js";
 
 test("긴 대사는 띄어쓴 곳에서 줄을 나누고, 넘치면 …으로 줄인다", () => {
@@ -7,6 +7,16 @@ test("긴 대사는 띄어쓴 곳에서 줄을 나누고, 넘치면 …으로 �
   expect(wrapText("지금 밖에 비가 와요", 6, 3)).toEqual(["지금 밖에", "비가 와요"]);
   expect(wrapText("가나다라마바사", 3, 3)).toEqual(["가나다", "라마바", "사"]);
   expect(wrapText("하나 둘셋 넷넷 다섯", 3, 2)).toEqual(["하나", "둘셋…"]);
+});
+
+test("긴 대사는 두 줄씩 나눠, 말하는 만큼 다음 글로 넘어간다", () => {
+  const pages = pagesOf(["가나다", "라마바", "사아자", "차카타", "파"], 2);
+  expect(pages).toEqual([["가나다", "라마바…"], ["사아자", "차카타…"], ["파"]]);
+  expect(pageAt(pages, 0)).toBe(pages[0]);
+  expect(pageAt(pages, 0.5)).toBe(pages[1]);
+  expect(pageAt(pages, 0.85)).toBe(pages[2]); // 한 글자만 남아도 읽을 틈이 있다
+  expect(pageAt(pages, 1)).toBe(pages[2]);
+  expect(pagesOf(["네"], 2)).toEqual([["네"]]);
 });
 
 test("지금 하는 말을 모은다. 같은 말은 하나로, 지문은 따로", () => {

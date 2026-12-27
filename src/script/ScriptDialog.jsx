@@ -45,14 +45,14 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
     <Modal title="대본 넣기" className="script-dialog" onClose={onClose}>
       <form onSubmit={submit}>
         <p>
-          PDF 파일을 고르거나, 글자를 복사해서 아래 왼쪽 칸에 붙여넣으세요. 장면 하나씩 넣는 게 편해요.
-          {hasItems && <><br /><b>지금 장의 맨 뒤에 이어져요.</b> 이미 적은 장면을 또 넣으면 대사가 두 번 생겨요.</>}
+          PDF 파일을 선택하거나, 글자를 복사해 아래 왼쪽 칸에 붙여넣기. 장면 하나씩 권장
+          {hasItems && <><br /><b>현재 장의 맨 뒤에 추가됨.</b> 같은 장면을 다시 넣으면 대사가 중복됨</>}
         </p>
         <PdfPicker names={known} onText={takePdfText} />
         <div className="columns">
           <textarea aria-label="대본 글" placeholder={SAMPLE} autoFocus value={text} onChange={(e) => setText(e.target.value)} />
           <div className="result">
-            {rows.length === 0 && <p>붙여넣으면 이름과 대사를 나눠서 보여 드려요.</p>}
+            {rows.length === 0 && <p>붙여넣으면 이름과 대사로 나뉨</p>}
             {names.map((name) => (
               <label key={name}>
                 <b>{name}</b>
@@ -60,9 +60,9 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
                   <option value="new">새 배역으로 넣기</option>
                   {show.groups.map((g) => <option key={g.id} value={g.id}>{g.name} (그룹)</option>)}
                   {show.people.filter((p) => !p.mark || p.id === owners[name]).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  <option value="note">이름이 아니에요 (지문)</option>
+                  <option value="note">이름 아님 (지문)</option>
                 </select>
-                {isDoubtful(name) && <small>한 번만 나와요. 배역 이름이 맞는지 봐 주세요</small>}
+                {isDoubtful(name) && <small>한 번만 나옴. 배역 이름인지 확인 필요</small>}
               </label>
             ))}
             <ol>
@@ -72,8 +72,8 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
             </ol>
           </div>
         </div>
-        {skipped.length > 0 && <p>숫자만 있는 {skipped.length}줄은 쪽 번호로 보고 뺐어요: {skipped.slice(0, 8).join(" / ")}{skipped.length > 8 && " …"}. 대사라면 앞에 이름을 붙여 주세요.</p>}
-        <p>잘못 나뉜 줄은 왼쪽 글에서 <b>이름: 대사</b> 모양으로 고치세요.</p>
+        {skipped.length > 0 && <p>숫자만 있는 {skipped.length}줄은 쪽 번호로 보고 제외함: {skipped.slice(0, 8).join(" / ")}{skipped.length > 8 && " …"}. 대사라면 앞에 이름 추가</p>}
+        <p>잘못 나뉜 줄은 왼쪽 글에서 <b>이름: 대사</b> 형식으로 수정</p>
         <button className="main" disabled={rows.length === 0}>{rows.length > 0 ? `${rows.length}줄 넣기` : "넣기"}</button>{" "}
         <button type="button" onClick={onClose}>닫기</button>
       </form>

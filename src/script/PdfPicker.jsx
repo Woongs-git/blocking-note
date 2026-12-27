@@ -3,8 +3,8 @@ import { clamp } from "../model/stage.js";
 import { openPdf, pdfProblem, readPdfText } from "./pdf.js";
 
 const PROBLEMS = {
-  empty: "글자가 없는 PDF예요(스캔본). 사진 속 글자를 복사해서 아래 칸에 붙여넣어 주세요",
-  unreadable: "이 PDF는 글자가 깨져서 나와요. 사진 속 글자를 복사해서 아래 칸에 붙여넣어 주세요",
+  empty: "글자가 없는 PDF(스캔본). 사진 속 글자를 복사해 아래 칸에 붙여넣기",
+  unreadable: "글자가 깨지는 PDF. 사진 속 글자를 복사해 아래 칸에 붙여넣기",
 };
 
 // PDF를 고르고 몇 쪽을 가져올지 정하는 줄. names: 이미 있는 배역의 이름(머리글로 잘못 보고 빼지 않게)
@@ -42,12 +42,12 @@ export default function PdfPicker({ names, onText }) {
     const picked = e.target.files[0];
     e.target.value = ""; // 같은 파일을 다시 골라도 알아채게
     if (!picked) return;
-    work("PDF를 여는 중이에요…", async () => {
+    work("PDF 여는 중…", async () => {
       const pdf = await openPdf(picked);
       if (!open.current) return void pdf.loadingTask.destroy();
       setFile({ name: picked.name, pdf });
       setRange({ from: "1", to: String(Math.min(pdf.numPages, 3)) });
-      return "가져올 쪽을 정하고 ‘글자 가져오기’를 누르세요";
+      return "가져올 쪽 지정 후 ‘글자 가져오기’";
     });
   }
 
@@ -57,11 +57,11 @@ export default function PdfPicker({ names, onText }) {
     const from = clamp(Math.round(Number(range.from)) || 1, 1, last);
     const to = clamp(Math.round(Number(range.to)) || from, from, last);
     setRange({ from: String(from), to: String(to) });
-    work("글자를 가져오는 중이에요…", async () => {
+    work("글자 가져오는 중…", async () => {
       const { text, problem } = await readPdfText(file.pdf, from, to, names);
       if (problem) return PROBLEMS[problem];
       if (open.current) onText(text);
-      return `${from}쪽부터 ${to}쪽까지 가져왔어요. 필요 없는 부분은 아래 칸에서 지우세요`;
+      return `${from}~${to}쪽 가져옴. 필요 없는 부분은 아래 칸에서 삭제`;
     });
   }
 

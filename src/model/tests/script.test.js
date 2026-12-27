@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
-import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween } from "../script.js";
+import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script.js";
 
 const said = (text, known) => parseScript(text, known).map(({ names, text: words }) => `${names.join("+")}|${words}`);
 
@@ -22,6 +22,35 @@ test("괄호로 묶은 줄과 빈 줄 뒤의 글은 지문이다", () => {
 
 test("지문 바로 뒤에 이름 없이 이어지면 말하던 사람의 대사다", () => {
   expect(said("민수: 어디 가?\n(지영을 본다)\n대답해.")).toEqual(["민수|어디 가?", "|(지영을 본다)", "민수|대답해."]);
+});
+
+test("지문이 끼어들고 빈 줄 뒤에 이름 없이 이어지는 말은 앞사람의 대사다", () => {
+  expect(said("민수: 조용히 해.\n\n사이.\n\n나는 매일 일하는데\n머리가 아파.\n지영: 응.")).toEqual(["민수|조용히 해.", "|사이.", "민수|나는 매일 일하는데 머리가 아파.", "지영|응."]);
+  expect(said("민수: 안녕.\n\n지영, 모자를 쓴다.\n\n어디 가니?")).toEqual(["민수|안녕.", "|지영, 모자를 쓴다.", "민수|어디 가니?"]);
+});
+
+test("하는 일을 적은 글, 따옴표 속의 말, 장이 바뀐 뒤의 글은 앞사람의 대사로 보지 않는다", () => {
+  expect(said("민수: 안녕.\n\n모두 웃는다.\n\n지영 등장.")).toEqual(["민수|안녕.", "|모두 웃는다.", "|지영 등장."]);
+  expect(said('민수: 안녕.\n\n"가자!" 하고 뛰어나간다.')).toEqual(["민수|안녕.", '|"가자!" 하고 뛰어나간다.']);
+  expect(said("민수: 안녕.\n\n- 막 -\n\n제 2 막\n\n여긴 어디일까?")).toEqual(["민수|안녕.", "|- 막 -", "|제 2 막", "|여긴 어디일까?"]);
+  expect(said("민수\n안녕.\n민수\n그래.\n\n하인\n네, 갈게요.")).toEqual(["민수|안녕.", "민수|그래.", "|하인 네, 갈게요."]); // 한 번만 나온 이름일 수 있다
+});
+
+test("빈 줄 없이 이어진 여러 줄 지문은 하나로 묶는다", () => {
+  expect(said("몇 개의 기둥이 있는 거실.\n마샤가 안락의\n자에 앉아있다.\n\n정오.\n민수: 응.")).toEqual(["|몇 개의 기둥이 있는 거실. 마샤가 안락의 자에 앉아있다.", "|정오.", "민수|응."]);
+});
+
+test("사이, 장 제목, 음향·조명은 다른 줄과 묶지 않는다", () => {
+  expect(said("민수: 안녕.\n\n사이.\n지금 어디\n가니?")).toEqual(["민수|안녕.", "|사이.", "민수|지금 어디 가니?"]);
+  expect(said("- 막 -\n제 2 막\n거실.\n저녁.")).toEqual(["|- 막 -", "|제 2 막", "|거실. 저녁."]);
+  expect(said("지영이 앉는다.\n조명이 어두워진다.\n모두 나간다.\n지영: 응.")).toEqual(["|지영이 앉는다.", "|조명이 어두워진다.", "|모두 나간다.", "지영|응."]);
+});
+
+test("대사 바로 다음 줄에 붙은 지문을 떼어 낸다", () => {
+  expect(said("민수: 갈게.\n아래층에서 노크 소리가 들린다.\n지영: 응.")).toEqual(["민수|갈게.", "|아래층에서 노크 소리가 들린다.", "지영|응."]);
+  expect(said("민수: 갈게.\n지영, 창밖을 보며\n웃는다.\n같이 갈래?\n지영: 응.")).toEqual(["민수|갈게.", "|지영, 창밖을 보며 웃는다.", "민수|같이 갈래?", "지영|응."]);
+  expect(said("민수: 갈게.\n사이\n정말이야.")).toEqual(["민수|갈게.", "|사이", "민수|정말이야."]);
+  expect(said("민수: 갔대.\n지영이 어제 떠났다.\n나는 매일 운다.\n지영: 응.")).toEqual(["민수|갔대. 지영이 어제 떠났다. 나는 매일 운다.", "지영|응."]); // 대사일 수 있으면 떼지 않는다
 });
 
 test("쌍점 없이 칸을 띄웠거나, 이름만 따로 적은 대본도 나눈다", () => {
@@ -105,6 +134,8 @@ test("대본의 줄을 지우면 뒤가 당겨지고, 이동은 함께 지우거
   expect(times(removeRows(items, middle, true))).toEqual({ l1: 0, l4: 1 });
   expect(times(removeRows(items, middle, false))).toEqual({ l1: 0, m2: 1, l4: 2 });
   expect(removeRows(items, scriptRows(items), true)).toEqual([]);
+  const [first, , third] = scriptRows(items);
+  expect(times(removeRows(items, [first, third], true))).toEqual({ l2: 0, m2: 0, l4: 1 }); // 떨어진 줄을 지우면 사이의 줄은 남는다
 });
 
 test("지문은 글이 길어도 짧게 지나간다", () => {
@@ -166,4 +197,23 @@ test("[대괄호] 이름만 따로 있는 줄이면 다음 줄이 대사다", ()
 
 test("대사 사이에 혼자 있는 [암전]은 지문이다", () => {
   expect(said("[올가] 어디 가니?\n[암전]\n[마샤] 집에.\n[암전]")).toEqual(["올가|어디 가니?", "|[암전]", "마샤|집에.", "|[암전]"]);
+});
+
+test("삭제할 줄은 누른 줄 하나만 고르고, Shift를 누르면 처음 고른 줄부터 거기까지 고른다", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const one = pickRows(rows, NO_ROWS, "a", {});
+  expect(one.ids).toEqual(["a"]);
+  expect(pickRows(rows, one, "b", {}).ids).toEqual(["b"]); // 아래 줄을 눌러도 두 개가 되지 않는다
+  const three = pickRows(rows, one, "c", { shift: true });
+  expect(three.ids).toEqual(["a", "b", "c"]);
+  expect(pickRows(rows, three, "b", { shift: true }).ids).toEqual(["a", "b"]); // 늘렸다가 다시 줄일 수 있다
+  expect(pickRows(rows, NO_ROWS, "b", { shift: true }).ids).toEqual(["b"]); // 고른 것이 없으면 그 줄만
+});
+
+test("⌘를 누르면 떨어진 줄을 더하고, 고른 줄을 다시 누르면 뺀다", () => {
+  const rows = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const two = pickRows(rows, pickRows(rows, NO_ROWS, "a", {}), "c", { toggle: true });
+  expect(two.ids).toEqual(["a", "c"]);
+  expect(pickRows(rows, two, "a", { toggle: true }).ids).toEqual(["c"]);
+  expect(pickRows(rows, two, "d", { shift: true }).ids).toEqual(["c", "d"]); // Shift는 마지막에 누른 줄부터
 });

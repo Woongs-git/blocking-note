@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { move, line, times, dance } from "./fixtures.js";
-import { insertItems, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow.js";
+import { insertItems, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, nextSpeed, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow.js";
 
 const add = (items, at, ...added) => {
   const result = insertItems(items, added.map(({ t, ...rest }) => rest), at);
@@ -65,7 +65,8 @@ test("다시 그리기와 함께 그리기를 가린다", () => {
 test("대사 막대는 글이 길수록 길다", () => {
   expect(lineLength("네")).toBe(1.3);
   expect(lineLength("1234567890")).toBe(2.5);
-  expect(lineLength("가".repeat(99))).toBe(5);
+  expect(lineLength("가".repeat(20))).toBe(4.5);
+  expect(lineLength("가".repeat(100))).toBeCloseTo(8.1); // 약 6초. 긴 대사는 조금만 더 길어진다
 });
 
 test("음향·조명끼리는 겹치지 않고, 대사와는 겹친다", () => {
@@ -92,8 +93,18 @@ test("절반 빠르기로 가면 같은 시간에 반만 가고, 끝에서 멈�
 });
 
 test("절반 빠르기일 때도 무엇을 하는 중인지 알려 준다", () => {
-  expect(speedText(1)).toBe("재생 중이에요");
-  expect(speedText(0.5)).toBe("절반 빠르기로 가는 중이에요");
+  expect(speedText(1)).toBe("재생 중");
+  expect(speedText(0.5)).toBe("0.5배속 재생 중");
+});
+
+test("빠르기 버튼을 누를 때마다 2, 3, 4배로 빨라지고, 그다음은 보통이다", () => {
+  const press = (times, button, from) => Array.from({ length: times }).reduce((speed) => nextSpeed(speed, button), from);
+  expect([1, 2, 3, 4, 5].map((times) => press(times, "forward", 0))).toEqual([2, 3, 4, 1, 2]);
+  expect([1, 2, 3, 4].map((times) => press(times, "rewind", 1))).toEqual([-2, -3, -4, 1]);
+  expect([1, 2].map((times) => press(times, "slow", 1))).toEqual([0.5, 1]);
+  expect(nextSpeed(3, "rewind")).toBe(-2); // 다른 버튼을 누르면 그 버튼의 처음부터
+  expect(speedText(4)).toBe("4배속 재생 중");
+  expect(speedText(-3)).toBe("3배속 되감는 중");
 });
 
 const row = [move("m1", "a", 0, 1), move("m2", "b", 1, 1), move("m3", "a", 2, 1)];

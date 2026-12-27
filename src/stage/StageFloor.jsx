@@ -20,7 +20,7 @@ export default function StageFloor({ stage, back = 0, grid = 1, scale = stageSca
 
   return (
     <g className="floor">
-      {/* 바닥 가운데에 조명이 떨어진다. 두 색은 styles.css에 있고, 연습실은 두 색이 같아서 고르게 보인다 */}
+      {/* 바닥 가운데에 조명이 떨어진다. 두 색은 모드마다 styles.css에 있다 */}
       <defs>
         <radialGradient id="floor-light" cx="0.5" cy="0.45" r="0.75">
           <stop offset="0" className="lit" />

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import Cast from "../cast/Cast.jsx";
 import Flow from "../flow/Flow.jsx";
 import DragEdge from "../common/DragEdge.jsx";
 import ConfirmDialog from "../common/ConfirmDialog.jsx";
@@ -21,7 +20,7 @@ import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
 import { settings } from "../common/browserStorage.js";
 import { pathOf, positionAt } from "../model/act.js";
-import { EPS, lineLength, membersOf, moveItems, movesAtLine, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow.js";
+import { EPS, lineLength, membersOf, moveItems, movesAtLine, nextSpeed, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow.js";
 import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/panel.js";
 import { isSong, linesAfter, mixed, songNear } from "../model/songs.js";
 import { NOTE_KINDS, moveNote } from "../model/notes.js";
@@ -55,13 +54,13 @@ const FLOW_KEY = "blocking-note-flow-panel";
 
 const PIECE_NAMES = { box: "네모", round: "원", free: "모양" };
 const DRAW_GUIDE = {
-  box: "무대에서 끌어서 네모를 그리세요. 누르기만 하면 가로 2m, 깊이 1m로 놓여요",
-  round: "무대에서 끌어서 원을 그리세요. 누르기만 하면 지름 2m로 놓여요",
-  free: "그림 그리듯 끌어서 그리세요. 각진 모양은 꼭짓점을 하나씩 누르고, 처음 점을 다시 누르면 끝나요",
+  box: "끌기: 네모 그리기 / 누르기: 가로 2m, 깊이 1m로 놓기",
+  round: "끌기: 원 그리기 / 누르기: 지름 2m로 놓기",
+  free: "끌기: 자유롭게 그리기 / 누르기: 꼭짓점 추가 (처음 점을 다시 누르면 완성)",
 };
 
 const KEYS = keyNames(navigator.userAgent);
-const PLACE_GUIDE = `${KEYS.alt}를 누른 채 끌면 시작 자리가 바뀌어요`;
+const PLACE_GUIDE = `${KEYS.command}+끌기: 시작 자리 이동`;
 
 const countOf = (items, type) => items.filter((i) => i.type === type).length;
 
@@ -107,19 +106,19 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   // ── 재생 ──
   function togglePlay() {
     if (playing) return pause();
-    if (total === 0) return say("먼저 길이나 대사, 음악을 넣어 주세요");
+    if (total === 0) return say("재생할 내용 없음. 길, 대사, 음악 중 하나 추가 필요");
     settle();
     setPicked(null);
     say("");
     play(now >= total - 0.001 ? 0 : now, 1);
   }
 
-  // 두 배속과 절반 빠르기 버튼. 켜져 있을 때 다시 누르면 보통 빠르기로 이어서 재생한다
-  function playAt(pressed) {
+  // 빠르기 버튼(rewind, slow, forward)
+  function playAt(button) {
     settle();
     setPicked(null);
     say("");
-    play(now, speed === pressed ? 1 : pressed);
+    play(now, nextSpeed(speed, button));
   }
 
   // ── 하나씩 넘기기 ──
@@ -155,7 +154,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
 
   function toggleBackstage() {
     switchBackstage();
-    say(backstage ? "백스테이지를 숨겼어요. 거기 있는 사람과 대도구도 함께 가려져요" : "");
+    say(backstage ? "백스테이지 숨김. 그곳의 인물과 대도구도 보이지 않음" : "");
   }
 
   // ── 고치기 ──
@@ -192,13 +191,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       return chooseTogether(next, undefined, pieceId ? [pieceId] : joined);
     }
     clickPeople([id]);
-    say(`끌면 길이 그려지고, ${PLACE_GUIDE}${act.setPieces.length > 0 ? ". Shift를 누른 채 대도구를 누르면 함께 골라져요" : ""}`);
+    say(`끌기: 길 그리기 / ${PLACE_GUIDE}${act.setPieces.length > 0 ? " / Shift+대도구 누르기: 함께 선택" : ""}`);
   }
 
   // 배역과 대도구를 함께 고른다. 어느 쪽을 잡고 끌어도 모두 같이 움직인다
   function chooseTogether(people, groupId, pieceIds) {
     clickPeople(people, groupId, pieceIds);
-    say(people.length > 0 && pieceIds.length > 0 ? `${namesOf(people)}, ${piecesText(pieceIds)}: 하나를 잡고 끌거나 갈 곳을 누르면 함께 움직여요` : "");
+    say(people.length > 0 && pieceIds.length > 0 ? `${namesOf(people)}, ${piecesText(pieceIds)}: 하나를 끌기 / 갈 곳 누르기: 함께 이동` : "");
   }
 
   function joinPiece(piece) {
@@ -220,13 +219,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     setForm(null);
     if (group === g) return select([]);
     clickPeople(g.memberIds, g.id);
-    say(`${g.name} ${g.memberIds.length}명: 한 명을 잡고 그리거나 갈 곳을 누르면 대형 그대로 움직여요`);
+    say(`${g.name} ${g.memberIds.length}명: 한 명을 끌기 / 갈 곳 누르기: 대형을 유지하며 이동`);
   }
 
   function pickMany(ids) {
     setForm(null);
     clickPeople(ids);
-    say(ids.length > 1 ? `${ids.length}명을 골랐어요. 한 명을 잡고 그리면 함께 움직이고, ${PLACE_GUIDE}` : "");
+    say(ids.length > 1 ? `${ids.length}명 선택됨. 한 명을 끌기: 함께 이동 / ${PLACE_GUIDE}` : "");
   }
 
   // 고른 것(배역, 대도구, 막대)을 모두 놓는다. 아무것도 지우거나 옮기지 않는다
@@ -242,7 +241,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function describe(item) {
     if (item.pieceId) {
       const path = pathOf(act, item, item.pieceId, stage);
-      return `${act.setPieces.find((p) => p.id === item.pieceId).name}: ${positionLabel(path[0], stage)} → ${positionLabel(path.at(-1), stage)}. 대도구를 다시 끌면 길을 다시 그려요`;
+      return `${act.setPieces.find((p) => p.id === item.pieceId).name}: ${positionLabel(path[0], stage)} → ${positionLabel(path.at(-1), stage)}. 대도구 끌기: 길 다시 그리기`;
     }
     if (item.groupId) return `${show.groups.find((g) => g.id === item.groupId).name}: ${item.memberIds.length}명이 함께 이동`;
     const path = pathOf(act, item, item.personId, stage);
@@ -260,7 +259,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     holdItem(item);
     editor.goToItem(item.id);
-    say(item.type === "move" ? `${describe(item)}. Delete를 누르면 지워져요` : "글을 고치거나, 다른 인물을 골라 동시에 말하고 움직이게 하세요. Delete를 누르면 지워져요");
+    say(item.type === "move" ? `${describe(item)} / Delete: 삭제` : "글 수정 가능 / 다른 인물 선택: 동시에 말하기, 이동 / Delete: 삭제");
   }
 
   // 여러 막대를 함께 잡는다. 함께 끌거나 Shift+←, →로 옮기고, Delete로 지운다
@@ -269,7 +268,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     if (ids.length === 1) return pickItem(act.items.find((i) => i.id === ids[0]));
     setPicked(ids.length > 0 ? { kind: "items", ids } : null);
     select([]);
-    say(ids.length > 0 ? `막대 ${ids.length}개를 잡았어요. 끌면 함께 옮겨지고, Delete를 누르면 지워져요` : "");
+    say(ids.length > 0 ? `막대 ${ids.length}개 선택됨. 끌기: 함께 이동 / Delete: 삭제` : "");
   }
 
   // ── 동선 ──
@@ -281,7 +280,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       return pushPiece(act.setPieces.find((p) => p.id === pushing), [{ x: 0, y: 0 }, { x: point.x - from.x, y: point.y - from.y }]);
     }
     if (pickedPiece) return setPicked(null);
-    if (selected.length === 0) return say("먼저 인물을 누르고, 갈 곳을 누르세요");
+    if (selected.length === 0) return say("인물 선택 후 갈 곳 누르기");
     const lead = positionAt(act, selected.at(-1), now, stage);
     const spots = [...selected, ...joined].map((id) => positionAt(act, id, now, stage));
     draw(selected, [{ x: 0, y: 0 }, clampOffset(spots, { x: point.x - lead.x, y: point.y - lead.y }, stage, backstage ? BACK : 0)], joined);
@@ -298,7 +297,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     change((s) => ({ show: placeAll(s.show, s.actIndex), now: 0 }), key);
     setPicked(null);
     select(people, group?.id, pieceIds);
-    say(`${namesOf(people)}${pieceIds.length > 0 ? `, ${piecesText(pieceIds)}` : ""}: 시작 자리를 옮겼어요`);
+    say(`${namesOf(people)}${pieceIds.length > 0 ? `, ${piecesText(pieceIds)}` : ""}: 시작 자리 옮김`);
   }
 
   // 시작 자리를 화살표로 조금씩 옮긴다. by: [가로, 세로] 방향, step: 몇 미터씩
@@ -319,7 +318,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       show: insertScript(s.show, s.actIndex, rows, owners, newId),
       now: totalOf(s.show.acts[s.actIndex].items), // 넣은 대본의 첫 줄
     }));
-    say("대본을 넣었어요. 줄을 누르고 무대에 길을 그리면, 그 대사에서 움직여요");
+    say("대본 추가함. 줄 선택 후 길 그리기: 그 대사에서 이동");
   }
 
   function eraseRows(rows, withMoves) {
@@ -329,7 +328,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       const left = removeRows(items, rows, withMoves, removeItem);
       return { items: left, now: Math.min(rows[0].t, totalOf(left)) };
     });
-    say(`대본 ${rows.length}줄을 지웠어요. 되돌리기로 살릴 수 있어요`);
+    say(`대본 ${rows.length}줄 삭제함. 되돌리기 가능`);
   }
 
   // 함께 하는 대사면 그 줄의 사람을 모두 고른다
@@ -337,7 +336,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     pickItem(row.lines[0]);
     if (row.lines.length > 1) select(row.lines.flatMap(membersOf));
     const speaks = membersOf(row.lines[0]).length > 0;
-    say(speaks ? "무대에서 인물을 끌거나 갈 곳을 누르면, 이 대사에서 움직여요" : "움직일 인물을 끌어서 길을 그리면, 여기서 움직여요");
+    say(speaks ? "인물 끌기 / 갈 곳 누르기: 이 대사에서 이동" : "인물 끌기: 여기서 이동");
   }
 
   // 고치는 중인 대사. 다 같이 하는 같은 말이면 여러 개다
@@ -351,12 +350,12 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     if (editingLine) {
       changeItems((items) => replaceItems(items, editingLines.map((line) => rewrite(line, text))));
-      say("대사를 고쳤어요");
+      say("수정함");
     } else {
       const owners = group ? [{ groupId: group.id, memberIds: group.memberIds }] : selected.length ? selected.map((personId) => ({ personId })) : [{ personId: null, kind: writing }];
-      const added = owners.map((owner) => ({ id: newId(), type: "line", ...owner, d: lineLength(text), text }));
+      const added = owners.map((owner) => ({ id: newId(), type: "line", ...owner, d: owner.kind ? Math.min(5, lineLength(text)) : lineLength(text), text }));
       changeItems((items) => insertItems(items, added, now));
-      say(selected.length > 1 ? "함께 말해요" : "넣었어요. 동시에 말하거나 움직이려면, 이 막대를 누르고 다른 인물을 고르세요");
+      say(selected.length > 1 ? "함께 말하는 대사 추가함" : "추가함. 동시에 말하기, 이동: 막대 선택 후 다른 인물 선택");
     }
     setPicked(null);
   }
@@ -368,7 +367,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       items: replaceItems(items, items.filter((i) => ids.includes(i.id)).map((line) => rewrite(line, text))).items,
       now,
     }));
-    say("대사를 고쳤어요");
+    say("수정함");
   }
 
   const everyone = `${selected.length}명`;
@@ -380,25 +379,25 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     changeItems((items) => moveItem(items, item.id, t));
     holdItem(item);
-    say(t > item.t ? "막대를 옮겼어요. 앞의 빈 곳만큼 멈춰 있어요" : "막대를 옮겼어요");
+    say(t > item.t ? "막대 옮김. 앞의 빈 구간은 정지" : "막대 옮김");
   }
 
   // 함께 잡은 막대들을 옮긴다. 옮긴 뒤에도 잡고 있어서 이어서 옮길 수 있다
   function dropItems(by) {
     settle();
     changeItems((items) => moveItems(items, picked.ids, by));
-    say(`막대 ${pickedItems.length}개를 함께 옮겼어요`);
+    say(`막대 ${pickedItems.length}개 옮김`);
   }
 
   // 고른 막대를 자판으로 조금 옮긴다. 바로 앞에 같은 사람의 막대가 있으면 더 앞으로 못 간다
   function nudgeItem(by) {
     if (pickedItems.length > 0) {
       const first = Math.min(...pickedItems.map((i) => i.t));
-      if (Math.abs(moveItems(act.items, picked.ids, by).now - first) < EPS) return say("앞이 막혀서 더 옮길 수 없어요");
+      if (Math.abs(moveItems(act.items, picked.ids, by).now - first) < EPS) return say("앞이 막혀 옮길 수 없음");
       return dropItems(by);
     }
     const t = Math.max(0, pickedItem.t + by);
-    if (Math.abs(moveItem(act.items, pickedItem.id, t).now - pickedItem.t) < EPS) return say("앞이 막혀서 더 옮길 수 없어요. 순서를 바꾸려면 막대를 끌어서 앞 막대를 넘기세요");
+    if (Math.abs(moveItem(act.items, pickedItem.id, t).now - pickedItem.t) < EPS) return say("앞이 막혀 옮길 수 없음. 순서 변경: 막대를 끌어 앞 막대 넘기기");
     dropItem(pickedItem, t);
   }
 
@@ -406,8 +405,8 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     changeItems((items) => ({ items: resizeItem(items, item.id, d), now: item.t }));
     holdItem(item);
-    if (item.type === "move") say(d < item.d ? "더 빨리 움직여요" : "더 천천히 움직여요");
-    else say(d < item.d ? "짧게 줄였어요" : "길게 늘였어요");
+    if (item.type === "move") say(d < item.d ? "이동 빨라짐" : "이동 느려짐");
+    else say(d < item.d ? "길이 줄임" : "길이 늘림");
   }
 
   const pickedMoves = (pickedItem ? [pickedItem] : pickedItems).filter((i) => i.type === "move");
@@ -422,7 +421,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       now: pickedItem?.t ?? now,
     }));
     if (pickedItem) holdItem(pickedItem);
-    say(`빠르기를 ‘${PACES[pace].name}’로 바꿨어요`);
+    say(`빠르기: ${PACES[pace].name}`);
   }
 
   // 글 막대를 다른 줄에 놓았다. place: 그 줄 { name, owner }
@@ -430,7 +429,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     changeItems((items) => moveNote(items, item.id, owner, mixed, t));
     holdItem(item, owner);
-    say(`${name}${owner.kind ? " 줄" : ""}로 옮겼어요`);
+    say(`옮김: ${name}`);
   }
 
   function deletePicked() {
@@ -440,7 +439,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       const left = gone.reduce((rest, item) => removeItem(rest, item.id), items);
       return { items: left, now: Math.min(now, totalOf(left)) };
     });
-    say(`막대${pickedItems.length > 0 ? ` ${pickedItems.length}개` : ""}를 지웠어요. 되돌리기로 살릴 수 있어요`);
+    say(`막대${pickedItems.length > 0 ? ` ${pickedItems.length}개` : ""} 삭제함. 되돌리기 가능`);
     setPicked(null);
   }
 
@@ -454,7 +453,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const last = ensembles.at(-1);
     if (last) select(Array.from({ length: last.count }, (_, i) => `${last.groupId}-${i + 1}`), last.groupId);
     const isFirst = act.items.length === 0;
-    say(isFirst ? `${KEYS.alt}를 누른 채 점을 끌면 시작 자리가 바뀌고, 그냥 끌면 걸어가는 길이 그려져요` : `${names.map((n) => n.name).join(", ")} 등장!`);
+    say(isFirst ? `끌기: 길 그리기 / ${PLACE_GUIDE}` : `${names.map((n) => n.name).join(", ")} 추가함`);
   }
 
   const forms = {
@@ -462,7 +461,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       const id = newId();
       changeShow((s) => addGroup(s, { id, name, memberIds: form.ids }));
       select(form.ids, id);
-      say(`${name} 그룹을 만들었어요. 막대 하나로 ${form.ids.length}명이 함께 움직여요`);
+      say(`${name} 그룹 추가함. 막대 하나로 ${form.ids.length}명 함께 이동`);
     } },
     renameGroup: { label: "그룹 이름", button: "바꾸기", start: show.groups.find((g) => g.id === form?.id)?.name, submit: (name) => changeShow((s) => renameGroup(s, form.id, name)) },
     renamePerson: { label: "배역 이름", button: "바꾸기", start: personOf(form?.id)?.name, submit: (name) => changeShow((s) => renamePerson(s, form.id, name)) },
@@ -477,14 +476,14 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function removeSelected({ people, name }) {
     setPicked(null);
     changeShow((s) => removePeople(s, people));
-    say(`${name}: 배역과 동선을 지웠어요. 되돌리기로 살릴 수 있어요`);
+    say(`${name}: 배역과 동선 삭제함. 되돌리기 가능`);
   }
 
   function dissolveGroup() {
     settle();
     setPicked(null);
     changeShow((s) => ungroup(s, group.id));
-    say(`${group.name} 그룹을 풀었어요. 움직임은 각자의 막대로 남겨 뒀어요`);
+    say(`${group.name} 그룹 해제함. 이동은 각자의 막대로 유지`);
   }
 
   // ── 대도구 ──
@@ -502,7 +501,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     select([]);
     setFreshPiece(null);
     setPicked({ kind: "piece", id: piece.id });
-    say(`${piece.name}: 끌면 옮겨지고, 귀퉁이를 끌면 크기가, 동그라미를 끌면 방향이 바뀌어요. Shift를 누른 채 배역을 누르면 함께 골라져요`);
+    say(`${piece.name} 선택됨. 끌기: 이동 / 귀퉁이: 크기 / 동그라미: 방향 / Shift+배역 누르기: 함께 선택`);
   }
 
   // piece: 자리, 모양, 크기, 이름. 새 이름표(id)를 달아 놓는다
@@ -516,7 +515,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
 
   function drawPiece(piece) {
     setFreshPiece(putPiece({ name: PIECE_NAMES[piece.shape], ...piece }));
-    say("놓았어요. 이름을 적고 Enter를 누르세요");
+    say("대도구 추가함. 이름 입력 후 Enter");
   }
 
   // 끌어서 바꾼 대도구. piece는 끌기 전에 보이던 자리의 것이고, reshaped면 손잡이로 크기나 방향을 바꾼 것이다
@@ -526,7 +525,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       changeShow((s, i) => reshapePiece(s, i, piece.id, changes, by));
     } else change((s) => placePiece(s.show, s.actIndex, piece.id, changes, s.now));
     pickPiece(piece);
-    if (!reshaped && act.items.some((i) => i.pieceId === piece.id && i.t < now - EPS)) say(`${piece.name}: 도착 자리를 옮겼어요. 처음 자리는 맨 앞으로 가서 옮기세요`);
+    if (!reshaped && act.items.some((i) => i.pieceId === piece.id && i.t < now - EPS)) say(`${piece.name}: 도착 자리 옮김. 처음 자리는 맨 앞에서 이동`);
   }
 
   // 끌거나 누르면 길이 그려지는 대도구의 id: "이동"을 켰거나, 그 대도구의 이동 막대를 골랐을 때. 배역을 골랐으면 배역이 움직일 차례다
@@ -535,7 +534,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function toggleMoving() {
     const on = movingPiece !== pickedPiece.id;
     setMovingPiece(on ? pickedPiece.id : null);
-    say(on ? `${pickedPiece.name}: 끌어서 움직일 길을 그리거나, 갈 곳을 눌러 곧게 움직여요` : `${pickedPiece.name}: 끌면 놓인 자리가 바뀌어요`);
+    say(on ? `${pickedPiece.name} 이동 켜짐. 끌기: 길 그리기 / 갈 곳 누르기: 직선 이동` : `${pickedPiece.name} 이동 꺼짐. 끌기: 자리 이동`);
   }
 
   // 대도구가 "지금"부터 움직이는 길. offsets: 잡은 곳에서 얼마나 움직였는지 차례로 적은 것
@@ -555,19 +554,19 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       const item = { ...fresh, id: old[0]?.id ?? fresh.id, memo: old[0]?.memo ?? "", d: moveLength(path, paceOf(old[0])) };
       changeItems((items) => ({ items: insertAtLine(items, old, [item], at), now: at }));
       setPicked({ kind: "item", id: item.id });
-      return say(`${piece.name}: ${at > now ? "앞의 이동이 끝난 뒤에 출발해요" : "이 대사에서 움직여요. 함께 움직일 사람이 있으면 이어서 그리세요"}`);
+      return say(`${piece.name}: ${at > now ? "앞 이동이 끝난 뒤 출발" : "이 대사에서 이동. 함께 이동할 인물은 이어서 그리기"}`);
     }
     if (redrawn) changeItems((items) => replaceItems(items, [{ ...redrawn, path, d }]));
     else changeItems((items) => insertItems(items, [fresh], now));
     setMovingPiece(piece.id);
     setPicked({ kind: "piece", id: piece.id });
-    say(`${piece.name}: ${redrawn ? "길을 다시 그렸어요" : "길을 그렸어요. 함께 움직일 사람이 있으면, 방금 생긴 막대를 누르고 그리세요"}`);
+    say(`${piece.name}: ${redrawn ? "길 다시 그림" : "길 추가함. 동시 이동: 새 막대 선택 후 인물 그리기"}`);
   }
 
   function removePiece() {
     changeShow((s, i) => removeSetPiece(s, i, pickedPiece.id));
     setPicked(null);
-    say(`${pickedPiece.name}: 대도구와 이동을 지웠어요. 되돌리기로 살릴 수 있어요`);
+    say(`${pickedPiece.name}: 대도구와 이동 삭제함. 되돌리기 가능`);
   }
 
   // ── 음악 ──
@@ -594,7 +593,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     change((s) => ({ show: addAct(s.show, id), actIndex: s.show.acts.length, now: 0 }));
     fitTo([]);
     select([]);
-    say(`${show.acts.length + 1}장을 만들었어요. ${KEYS.alt}를 누른 채 점을 끌면 시작 자리가 바뀌어요`);
+    say(`${show.acts.length + 1}장 추가함. ${PLACE_GUIDE}`);
   }
 
   function deleteAct() {
@@ -602,19 +601,19 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     change((s) => ({ show: removeAct(s.show, actIndex), actIndex: Math.max(0, actIndex - 1), now: 0 }));
     select([]);
     setPicked(null);
-    say(`${actIndex + 1}장을 지웠어요. 되돌리기로 살릴 수 있어요`);
+    say(`${actIndex + 1}장 삭제함. 되돌리기 가능`);
   }
 
   function saveInfo({ title, stage: size, staff }) {
     changeShow((s) => ({ ...resizeStage(s, size), title, staff: cleanStaff(staff) }));
-    say("공연 정보를 저장했어요");
+    say("공연 정보 저장함");
   }
 
   function goBack() {
     if (!editor.canUndo) return;
     settle();
     editor.undo();
-    say("되돌렸어요");
+    say("되돌림");
   }
 
   // ── 단축키 ──
@@ -623,7 +622,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     else if (pickedPiece) removePiece();
     else if (pickedSong) songActions.takeSongOut(pickedSong);
     else if (pickedItem || pickedItems.length > 0) deletePicked();
-    else if (selected.length > 0) say("배역을 지우려면 무대에서 그 배역을 누르고 Delete를 누르세요. 방금 한 일은 되돌리기로 없애요");
+    else if (selected.length > 0) say("배역 삭제: 무대에서 배역 선택 후 Delete / 방금 한 일 취소: 되돌리기");
   }
 
   useShortcuts({
@@ -641,19 +640,25 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     onPlay: togglePlay,
   });
 
-  let guide = "인물을 끌어서 길을 그리거나, 누르고 갈 곳을 눌러 곧게 가요";
-  if (show.people.length === 0) guide = "‘+ 배역’을 눌러 인물을 넣어 주세요";
+  let guide = "인물 끌기: 길 그리기 / 인물 선택 후 갈 곳 누르기: 직선 이동";
+  if (show.people.length === 0) guide = "오른쪽 ‘배역’으로 인물 추가";
   if (playing) guide = speedText(speed);
 
   const single = selected.length === 1 ? personOf(selected[0]) : null;
   const openForm = form && { ...forms[form.kind], key: JSON.stringify(form) };
   // 고른 것으로 할 수 있는 일. 무대 위의 묶음(PickBar)에 차례로 나온다
   const pickActions = [
-    single && { label: "이름 바꾸기", name: "배역 이름 바꾸기", run: () => setForm({ kind: "renamePerson", id: single.id }) },
-    selected.length > 1 && !group && { label: "그룹 만들기", run: () => setForm({ kind: "group", ids: selected }) },
-    group && { label: "그룹 풀기", run: dissolveGroup },
-    selected.length > 0 && { label: "지우기", name: `${selectedName} 지우기`, danger: true, run: () => askRemove() },
+    single && { shape: "pencil", label: "이름 바꾸기", name: "배역 이름 바꾸기", run: () => setForm({ kind: "renamePerson", id: single.id }) },
+    selected.length > 1 && !group && { shape: "group", label: "그룹 만들기", run: () => setForm({ kind: "group", ids: selected }) },
+    group && { shape: "pencil", label: "이름 바꾸기", name: "그룹 이름 바꾸기", run: () => setForm({ kind: "renameGroup", id: group.id }) },
+    group && { shape: "group", label: "구성원 바꾸기", run: () => { settle(); setDialog("members"); } },
+    group && { shape: "cut", label: "그룹 풀기", run: dissolveGroup },
+    selected.length > 0 && { shape: "trash", label: "삭제", name: `${selectedName} 삭제`, danger: true, run: () => askRemove() },
   ].filter(Boolean);
+
+  // 장이 많아 색인표가 넘쳐도 보고 있는 장은 보이게
+  const actTabs = useRef(null);
+  useEffect(() => { actTabs.current.children[actIndex]?.scrollIntoView({ block: "nearest" }); }, [actIndex]);
 
   // 마우스로 누른 버튼에는 커서를 남기지 않는다. 남으면 스페이스가 재생 대신 그 버튼을 또 누른다
   function leaveButton(e) {
@@ -666,35 +671,19 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         <IconButton shape="back" name="공연 목록" className="quiet" onClick={onLeave} />
         <TitleInput title={show.title} onSave={(title) => changeShow((s) => ({ ...s, title }))} />
         <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => { settle(); setDialog("info"); }} />
-        <div className="acts" role="group" aria-label="장">
-          {show.acts.map((a, i) => (
-            <button key={a.id} aria-pressed={i === actIndex} onClick={() => goToAct(i)}>{i + 1}장</button>
-          ))}
-          <IconButton shape="add" name="새 장" onClick={newAct} />
-        </div>
-        {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 지우기`} className="quiet" onClick={() => { settle(); setDialog("deleteAct"); }} />}
         <span className="space" />
         <ThemeButton />
         <IconButton shape="undo" name="되돌리기" hint={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
       </header>
 
-      <div className="bar cast">
-        <Cast
-          show={show}
-          selected={selected}
-          group={group}
-          onSelectPerson={togglePerson}
-          onSelectGroup={toggleGroup}
-          onRenameGroup={(g) => { settle(); setForm({ kind: "renameGroup", id: g.id }); }}
-          onRemoveGroup={(g) => askRemove(g.memberIds, `${g.name} ${g.memberIds.length}명`)}
-          onEditMembers={(g) => { settle(); select(g.memberIds, g.id); setDialog("members"); }}
-        />
-        <button className="quiet add" onClick={() => { settle(); setDialog("names"); }}>+ 배역</button>
-        <button className="quiet add" aria-pressed={Boolean(drawing)} onClick={() => (drawing ? cancelPick() : startDrawing("box"))}>+ 대도구</button>
-        <button className="quiet add" onClick={() => { settle(); setDialog("music"); }}>+ 음악</button>
-      </div>
-
       <div className="work">
+        <nav className="acts" aria-label="장" ref={actTabs}>
+          {show.acts.map((a, i) => (
+            <button key={a.id} aria-pressed={i === actIndex} onClick={() => goToAct(i)}>{i + 1}장</button>
+          ))}
+          <IconButton shape="add" name="새 장" onClick={newAct} />
+          {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 삭제`} onClick={() => { settle(); setDialog("deleteAct"); }} />}
+        </nav>
         {panel.hidden ? (
           <IconButton shape="next" name="대본 보기" className="side-closed" onClick={() => setPanel({ ...panel, hidden: false })} />
         ) : (
@@ -748,6 +737,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
           onToggleGrid={toggleGrid}
           onGridSize={changeGridSize}
           onToggleBackstage={toggleBackstage}
+          adds={
+            <>
+              <IconButton shape="person" name="배역 추가" text="배역" onClick={() => { settle(); setDialog("names"); }} />
+              <IconButton shape="table" name="대도구 추가" text="대도구" aria-pressed={Boolean(drawing)} onClick={() => (drawing ? cancelPick() : startDrawing("box"))} />
+              <IconButton shape="note" name="음악 추가" text="음악" onClick={() => { settle(); setDialog("music"); }} />
+            </>
+          }
         >
           {drawing ? (
             <DrawBar shape={drawing} onShape={startDrawing} snap={snap} onSnap={toggleSnap} onCancel={cancelPick} />
@@ -789,7 +785,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
           max={flowHeight(Infinity, window.innerHeight) + FLOW.writing}
           step={30}
           label="아래 칸 높이"
-          title="위아래로 끌면 아래 칸의 높이가 바뀌어요. 끝까지 내리면 적는 칸도 접혀요. 두 번 누르면 처음 높이로 돌아가요"
+          title="끌기: 아래 칸 높이 조절 (끝까지 내리면 입력 칸도 접힘) / 두 번 누르기: 처음 높이로"
           onResize={(tall) => setFlowSize({ ...flowSize, ...dragFlow(tall, window.innerHeight) })}
           onReset={() => setFlowSize({ ...flowSize, height: null, folded: false })}
         />
@@ -868,13 +864,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       />
 
       {dialog === "deleteAct" && (
-        <ConfirmDialog title={`${actIndex + 1}장을 지울까요?`} button={`${actIndex + 1}장 지우기`} onConfirm={deleteAct} onClose={() => setDialog(null)}>
-          이 장의 대사·지문·음향 {countOf(act.items, "line")}개와 이동 {countOf(act.items, "move")}개가 함께 지워져요. 다른 장은 그대로예요.
+        <ConfirmDialog title={`${actIndex + 1}장 삭제`} button={`${actIndex + 1}장 삭제`} onConfirm={deleteAct} onClose={() => setDialog(null)}>
+          이 장의 대사·지문·음향 {countOf(act.items, "line")}개와 이동 {countOf(act.items, "move")}개도 함께 삭제됨. 다른 장은 유지
         </ConfirmDialog>
       )}
       {dialog?.people && (
-        <ConfirmDialog title={dialog.people.length === 1 ? `${dialog.name} 배역을 지울까요?` : `${dialog.name}을 지울까요?`} button="지우기" onConfirm={() => removeSelected(dialog)} onClose={() => setDialog(null)}>
-          모든 장에서 배역이 사라지고, 대사 {countOf(ownItems(show, dialog.people), "line")}개와 이동 {countOf(ownItems(show, dialog.people), "move")}개가 함께 지워져요.
+        <ConfirmDialog title={dialog.people.length === 1 ? `${dialog.name} 배역 삭제` : `${dialog.name} 삭제`} button="삭제" onConfirm={() => removeSelected(dialog)} onClose={() => setDialog(null)}>
+          모든 장에서 배역 삭제. 대사 {countOf(ownItems(show, dialog.people), "line")}개와 이동 {countOf(ownItems(show, dialog.people), "move")}개도 함께 삭제됨
         </ConfirmDialog>
       )}
       {dialog === "info" && <ShowInfo show={show} onSave={saveInfo} onClose={() => setDialog(null)} />}
@@ -892,7 +888,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         <MembersDialog
           group={group}
           people={show.people}
-          onSubmit={(ids) => { changeShow((s) => setMembers(s, group.id, ids)); select(ids, group.id); say(`${group.name}: 구성원을 바꿨어요`); }}
+          onSubmit={(ids) => { changeShow((s) => setMembers(s, group.id, ids)); select(ids, group.id); say(`${group.name}: 구성원 변경함`); }}
           onClose={() => setDialog(null)}
         />
       )}

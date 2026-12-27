@@ -6,7 +6,7 @@ import { MAX_SIZE, MIN_SIZE, fullPiece } from "../model/piece.js";
 const SHAPES = [["box", "네모"], ["round", "원"], ["free", "직접 그리기"]];
 
 function SnapButton({ snap, onSnap }) {
-  return <button className="snap" aria-pressed={snap} title="켜면 자리와 크기가 0.5미터 단위로 맞아요" onClick={onSnap}>0.5m 맞춤</button>;
+  return <button className="snap" aria-pressed={snap} title="자리와 크기를 0.5m 단위로 맞춤" onClick={onSnap}>0.5m 맞춤</button>;
 }
 
 // "+ 대도구"를 눌렀을 때: 무엇을 그릴지 고른다
@@ -61,9 +61,9 @@ export default function PieceBar({ piece: saved, fresh, low, snap, onSnap, movin
       <label>깊이 <Field label="깊이(미터)" {...size} value={show(piece.d)} onChange={(d, key) => onChange({ d }, key)} />m</label>
       <label>방향 <Field label="방향(도)" type="number" step="15" value={show(piece.angle)} read={readAngle} onChange={(angle, key) => onChange({ angle }, key)} />°</label>
       <SnapButton snap={snap} onSnap={onSnap} />
-      <button aria-pressed={moving} title="켜고 끌면 ‘지금’부터 움직이는 길이 그려져요" onClick={onMoving}>이동</button>
-      <button title="같은 것을 하나 더 놓아요" onClick={onCopy}>하나 더</button>
-      <button className="danger" aria-label={`${piece.name} 지우기`} onClick={onRemove}>지우기</button>
+      <IconButton shape="route" name="이동" hint="켠 뒤 끌기: ‘지금’부터 이동하는 길 그리기" text="이동" className="labeled" aria-pressed={moving} onClick={onMoving} />
+      <IconButton shape="copy" name="하나 더" hint="복제" text="하나 더" className="labeled" onClick={onCopy} />
+      <IconButton shape="trash" name={`${piece.name} 삭제`} text="삭제" className="labeled danger" onClick={onRemove} />
       <IconButton shape="close" name="선택 취소" hint="Esc" onClick={onCancel} />
     </div>
   );

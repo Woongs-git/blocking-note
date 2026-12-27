@@ -33,8 +33,8 @@ export default function ShowInfo({ show, onSave, onClose }) {
 
   function submit(e) {
     e.preventDefault();
-    if (!title.trim()) return complain("공연 제목을 적어 주세요", "title");
-    if (wrongSize) return complain("무대 크기는 폭 3~40m, 깊이 3~30m, 윙 1~10m로 적어 주세요", wrongSize);
+    if (!title.trim()) return complain("공연 제목 입력 필요", "title");
+    if (wrongSize) return complain("무대 크기 범위: 폭 3~40m, 깊이 3~30m, 윙 1~10m", wrongSize);
     onSave({ title: title.trim(), stage, staff: staff.map(({ role, name }) => ({ role, name })) });
     onClose();
   }
@@ -81,7 +81,7 @@ export default function ShowInfo({ show, onSave, onClose }) {
             <div key={row.key} className="staff">
               <input list="roles" aria-label="역할" placeholder="역할" autoComplete="off" value={row.role} onChange={(e) => editRow(row.key, { role: e.target.value })} />
               <input aria-label="이름" placeholder="이름" autoComplete="off" value={row.name} onChange={(e) => editRow(row.key, { name: e.target.value })} />
-              <button type="button" onClick={() => setStaff(staff.filter((r) => r !== row))}>빼기</button>
+              <button type="button" onClick={() => setStaff(staff.filter((r) => r !== row))}>삭제</button>
             </div>
           ))}
           <datalist id="roles">{ROLES.map((role) => <option key={role} value={role} />)}</datalist>

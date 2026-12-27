@@ -24,6 +24,30 @@ function isAside(text) {
 }
 const isOpenAside = (text) => /^[(（][^)）]*$/.test(text);
 
+// ── 이름 없는 글이 대사인지 지문인지 짐작하기. 말끝을 본다 ──
+const ENDED = /[.?!…)）"”]$/; // 문장이 끝난 줄
+const SPOKEN_END = /([요죠어아야까]|구나|거든|[었겠있하]네|[었겠]군)$/; // "어디 가니?"는 물음표로 안다
+const SPOKEN_WORD = /(^|\s)(나는|난|내가|나도|저는|제가|저도|우리는|우린|당신은|너는|넌|네가)(?=\s)/;
+const SCENE = /^[-–—\s]*(제?\s*\d+\s*)?[막장]\s*([-–—.:]|$)/; // "제 2 막", "- 막 -", "1장. 거실"
+const PAUSE = /^((긴|짧은|잠시) ?)?(사이|침묵|정적|암전)\.?$/;
+
+// 괄호와 따옴표 속은 빼고, 말하듯 끝난 문장이나 "나는" 같은 말이 있으면 대사다
+function isSpeech(text, names) {
+  const bare = text.replace(INNER, " ").replace(/["“][^"”]*["”]/g, " ");
+  return /[?!]/.test(bare) || SPOKEN_WORD.test(bare) || bare.split(/[.…]+| [-–—] /).some((part) => SPOKEN_END.test(part.trim()) && !names.some((n) => part.trim().endsWith(n))); // "흰옷의 민아."는 대사가 아니다
+}
+
+// "~한다", "~있다", "등장"으로 끝나는 글. "~했다"나 "~합니다"는 대사에도 흔해서 뺀다
+function isAction(text) {
+  const end = text.replace(/[.\s]+$/, "");
+  if (/(있다|등장|퇴장)$/.test(end)) return true;
+  return end.endsWith("다") && (end.charCodeAt(end.length - 2) - 0xac00) % 28 === 4; // 다 앞의 글자에 ㄴ 받침이 있다
+}
+
+// 대사 바로 다음 줄에 붙은 지문인지. 대사를 잘못 떼지 않게, 배역 이름으로 시작하거나 소리나 빛 이야기일 때만
+const isStuckNote = (text, names) =>
+  PAUSE.test(text) || (!isSpeech(text, names) && isAction(text) && (names.some((n) => n.length >= 2 && text.startsWith(n)) || noteKind(text) === "cue"));
+
 const plain = (text) => text.replace(/\s/g, ""); // "민 수"와 "민수"는 같은 이름이다
 const sameName = (known, name) => known === name || (name.length >= 2 && known.endsWith(name)); // "김민석"과 "민석"
 
@@ -70,10 +94,30 @@ export function parseScript(source, known = []) {
   const spelled = new Map(known.map((name) => [plain(name), name])); // 띄어쓰기만 다르면 아는 이름이나 처음 나온 이름으로 적는다
   const spell = (name) => spelled.get(plain(name)) ?? spelled.set(plain(name), name).get(plain(name));
   const readName = chooseStyle(lines, known);
+  const names = [...new Set([...known, ...lines.map(readName).filter(Boolean).map((n) => n.name)])];
   const rows = [];
   let speaker = null; // 말하던 사람. 빈 줄이 나오면 끝난다
+  let before = null; // 빈 줄 앞에서 말하던 사람. 장이 바뀌면 끝난다
 
-  for (const text of lines) {
+  // 다른 줄과 묶지 않는 줄: 사이, 장 제목, 그 줄에서 끝나는 음향·조명
+  const isAlone = (line) => PAUSE.test(line) || SCENE.test(line) || (ENDED.test(line) && !isSpeech(line, names) && noteKind(line, names) === "cue");
+
+  // i번째 줄부터 이름 없이 이어지는 글을 모은다. isLast: 여기까지만 모을 줄. end는 마지막으로 모은 줄의 번호
+  function gather(i, isLast = () => false) {
+    const found = [];
+    let end = i;
+    for (let k = i; k < lines.length && lines[k] && (k === i || !(readName(lines[k]) || /^[(（]/.test(lines[k]))); k += 1) {
+      end = k;
+      if (PAGE_NUMBER.test(lines[k])) continue;
+      found.push(lines[k]);
+      if (isLast(lines[k]) || isAlone(lines[k])) break;
+      if (ENDED.test(lines[k]) && isAlone(lines[k + 1] ?? "")) break;
+    }
+    return { text: found.join(" "), end, count: found.length };
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const text = lines[i];
     const last = rows.at(-1);
     const waiting = speaker && last?.names === speaker && !last.text; // 이름만 나오고 대사는 아직
     if (!text) {
@@ -85,6 +129,7 @@ export function parseScript(source, known = []) {
     const named = waiting ? null : readName(text);
     if (named) {
       speaker = named.name.split(/[,，/·&]/).map((n) => n.trim()).filter(Boolean).map(spell);
+      before = speaker;
       rows.push({ names: speaker, text: named.text });
     } else if (last && last.names.length === 0 && isOpenAside(last.text)) {
       last.text += ` ${text}`; // 여러 줄에 걸친 괄호
@@ -92,10 +137,23 @@ export function parseScript(source, known = []) {
       last.text = text;
     } else if (isAside(text) || (isOpenAside(text) && (!speaker || /[.?!…]$/.test(last.text)))) {
       rows.push({ names: [], text });
-    } else if (speaker && last.names === speaker) {
-      last.text += ` ${text}`; // 줄이 잘린 대사
+    } else if (speaker) {
+      const next = gather(i, (line) => ENDED.test(line));
+      if (ENDED.test(last.text) && isStuckNote(next.text, names)) {
+        rows.push({ names: [], text: next.text });
+        i = next.end;
+      } else if (last.names === speaker) {
+        last.text += ` ${text}`; // 줄이 잘린 대사
+      } else {
+        rows.push({ names: speaker, text });
+      }
     } else {
-      rows.push({ names: speaker ?? [], text });
+      const next = gather(i);
+      if (SCENE.test(text)) before = null;
+      const nameLike = next.count > 1 && text.length <= 6 && !/\s/.test(text) && !ENDED.test(text); // 한 번만 나와서 못 알아본 이름일 수 있다
+      if (before && !nameLike && isSpeech(next.text, names)) speaker = before;
+      rows.push({ names: speaker ?? [], text: next.text });
+      i = next.end;
     }
   }
   return rows.filter((row) => row.text);
@@ -177,4 +235,14 @@ export function rowsBetween(rows, from, to) {
 export function removeRows(items, rows, withMoves, remove = removeItem) {
   const gone = rows.flatMap((row) => (withMoves ? [...row.lines, ...row.moves] : row.lines));
   return gone.reduce((rest, item) => remove(rest, item.id), items);
+}
+
+// 삭제하려고 고른 줄들. from은 Shift로 이어 고를 때의 첫 줄
+export const NO_ROWS = { ids: [], from: null };
+
+// 누르면 그 줄만, shift면 from부터 거기까지, toggle(⌘)이면 그 줄만 더하거나 뺀다
+export function pickRows(rows, { ids, from }, id, { shift, toggle }) {
+  if (toggle) return { ids: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id], from: id };
+  if (shift && from) return { ids: rowsBetween(rows, from, id).map((r) => r.id), from };
+  return { ids: [id], from: id };
 }

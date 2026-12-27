@@ -1,11 +1,41 @@
 // PDF에서 꺼낸 글자 조각을 줄로 모은다. PDF는 줄을 모르고, 조각마다 종이 위의 자리만 갖고 있다.
 // 조각: { str, width, height, transform }. transform의 5, 6번째가 x, y이고 y는 위로 갈수록 크다
 
+// 오른쪽 끝까지 찬 줄의 끝에 잠깐 붙이는 안 보이는 표시. joinPages가 없앤다
+const CUT = "\u2060"; // 빈칸 없이 끝났다. 낱말 가운데서 끊긴 줄일 수 있다
+const WHOLE = "\u2061"; // 빈칸으로 끝났다. 낱말 사이에서 끊긴 줄
+
+// 조각마다 바로 뒤에 빈칸이 그려져 있는지(spaced) 적는다. pdf.js는 줄 끝의 빈칸을 버려서, 종이에 그려진 글자(drawn)와 나란히 읽어 찾는다
+export function markCuts(pieces, drawn) {
+  const source = drawn.normalize("NFKC").replace(/[\u0000-\u001F]/g, " ");
+  const marked = [];
+  let at = 0;
+  for (const piece of pieces) {
+    for (const letter of piece.str.normalize("NFKC").replace(/[\s\u0000-\u001F]/g, "")) {
+      while (/\s/.test(source[at] ?? "")) at += 1;
+      if (!source.startsWith(letter, at)) return pieces; // 두 글이 다르면 믿을 수 없다
+      at += letter.length;
+    }
+    marked.push({ ...piece, spaced: /\s/.test(source[at] ?? "") });
+  }
+  return marked;
+}
+
+// 줄마다 붙일 표시. 오른쪽 끝을 맞춘 줄이 셋 이상일 때, 그 줄 가운데 글자로 끝난 줄에만 붙인다
+function endMarks(rows) {
+  const last = rows.map((row) => row.words.reduce((a, b) => (b.end > a.end ? b : a)));
+  const full = last.map(({ end }) => last.filter((w) => Math.abs(w.end - end) < 1)).reduce((a, b) => (b.length > a.length ? b : a), []);
+  return last.map((w) => {
+    if (full.length < 3 || !full.includes(w) || w.spaced === undefined || !/[\p{L}\d]\s*$/u.test(w.text)) return "";
+    return w.spaced ? WHOLE : CUT;
+  });
+}
+
 export function pageLines(pieces) {
   const words = pieces
     .map((p) => ({ ...p, str: p.str.replace(/[\u0000-\u001F]/g, " ") })) // 어떤 PDF는 빈칸을 안 보이는 기호로 적는다
     .filter((p) => p.str.trim() && Math.abs(p.transform[1]) < 0.01) // 비스듬한 글자는 워터마크다
-    .map((p) => ({ text: p.str, x: p.transform[4], y: p.transform[5], end: p.transform[4] + p.width, size: p.height || Math.abs(p.transform[3]) }))
+    .map((p) => ({ text: p.str, x: p.transform[4], y: p.transform[5], end: p.transform[4] + p.width, size: p.height || Math.abs(p.transform[3]), spaced: p.spaced }))
     .sort((a, b) => b.y - a.y);
 
   const rows = []; // 높이가 거의 같으면 한 줄
@@ -17,7 +47,9 @@ export function pageLines(pieces) {
 
   const steps = rows.slice(1).map((row, i) => rows[i].y - row.y);
   const usual = [...steps].sort((a, b) => a - b)[Math.floor((steps.length - 1) / 2)]; // 보통 줄 간격(가운데 값)
-  return rows.flatMap((row, i) => (i > 0 && steps[i - 1] > usual * 1.6 ? ["", joinWords(row.words)] : [joinWords(row.words)]));
+  const marks = endMarks(rows);
+  const lines = rows.map((row, i) => joinWords(row.words) + marks[i]);
+  return lines.flatMap((line, i) => (i > 0 && steps[i - 1] > usual * 1.6 ? ["", line] : [line]));
 }
 
 function joinWords(words) {
@@ -35,6 +67,9 @@ function joinWords(words) {
     .trim();
 }
 
+// 끊긴 줄과 다음 줄 사이. 다음 줄이 이름이나 괄호로 시작하면 잇지 않는다
+const CUT_LINE = new RegExp(`${CUT}\\n(?=[\\p{L}\\d])(?![^\\n]*[:：\\t])`, "gu");
+
 // 쪽들을 잇는다. 쪽마다 맨 위나 맨 아래에 되풀이되는 글(제목, 쪽 번호)은 뺀다. 숫자만 다른 것도 같은 글로 본다
 // 이름만 따로 적은 대본에서는 배역 이름도 되풀이된다. 아는 이름(names)이거나 쪽 가운데에도 나오는 줄은 남긴다
 export function joinPages(pages, names = []) {
@@ -46,11 +81,15 @@ export function joinPages(pages, names = []) {
     return (line) => pages.length >= 2 && line && !/[:：]/.test(line) && !spoken.has(tight(line)) && lines.filter((l) => l === plain(line)).length > pages.length / 2;
   };
   const [isHeader, isFooter] = [repeats(0), repeats(-1)];
-  return pages
+  const text = pages
     .map((page) => page.filter((line, i) => !(i === 0 && isHeader(line)) && !(i === page.length - 1 && isFooter(line))))
     .map((page) => page.slice(page.findIndex(Boolean), page.findLastIndex(Boolean) + 1)) // 위아래에 남은 빈 줄
     .flat()
     .join("\n");
+  // 빈칸으로 끝난 줄이 다섯에 하나도 안 되면, 줄 끝의 빈칸을 그리지 않는 PDF라서 끊긴 줄을 알 수 없다
+  const count = (mark) => text.split(mark).length - 1;
+  const joined = count(WHOLE) * 4 >= count(CUT) ? text.replace(CUT_LINE, "") : text;
+  return joined.replace(/[\u2060\u2061]/g, "");
 }
 
 // 가져온 글(added)을 대본 칸의 글(current)에 넣는다. last는 전에 가져온 글. 직접 적거나 고친 글이 있으면 지우지 않고 뒤에 잇는다
