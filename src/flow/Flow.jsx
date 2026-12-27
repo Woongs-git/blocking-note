@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import IconButton from "../common/IconButton.jsx";
+import BarTip from "./BarTip.jsx";
 import SongBar, { MarkInput } from "./SongBar.jsx";
 import { listenWheel } from "../common/wheel.js";
 import { endOf, membersOf, moversOf, snapTime } from "../model/flow.js";
@@ -46,6 +47,7 @@ export default function Flow({
   const scrubbing = useRef(false);
   const [drag, setDrag] = useState(null); // 옮기거나 길이를 바꾸는 중인 막대 { id, t, d }. 다른 줄로 끄는 중이면 down(내려간 픽셀)과 row(놓일 줄)도 있다
   const [box, setBox] = useState(null); // Shift로 끌어서 그리는 네모 { left, top, width, height }
+  const [tip, setTip] = useState(null); // 마우스를 올린 막대 { id, left, bottom }
   const heldIds = pickedItems.map((i) => i.id); // 함께 잡은 막대들
   const [naming, setNaming] = useState(null); // 이름표를 적는 중인 자리 { song, t, name }
   const [openGroups, setOpenGroups] = useState([]); // 구성원 줄을 펼친 그룹들
@@ -287,22 +289,32 @@ export default function Flow({
 
   const ownerOf = (item) => show.groups.find((g) => g.id === item.groupId) ?? show.people.find((p) => p.id === item.personId) ?? act.setPieces.find((p) => p.id === item.pieceId);
 
+  const nameOf = (item) => ownerOf(item)?.name ?? NOTE_KINDS[item.kind];
+  const colorOf = (item) => ownerOf(item)?.color ?? (item.pieceId ? PIECE_COLOR : "#777");
+  const textOf = (item) => (item.type === "move" ? item.memo || "이동" : item.text);
+
+  // 막대 바로 위에 띄운다. 오른쪽 끝에서는 화면 밖으로 나가지 않게 당긴다. 340은 .bar-tip의 폭
+  function showTip(e, item) {
+    if (e.buttons > 0) return; // 다른 막대를 끌고 지나가는 중
+    const { top } = e.currentTarget.getBoundingClientRect();
+    setTip({ id: item.id, left: clamp(e.clientX - 20, 8, window.innerWidth - 348), bottom: window.innerHeight - top + 6 });
+  }
+
   function bar(item) {
-    const owner = ownerOf(item);
-    const isMove = item.type === "move";
     const held = heldIds.includes(item.id);
     const { t, d } = drag?.id === item.id ? drag : held && drag?.held ? { t: item.t + drag.by, d: item.d } : item;
     const dim = selected.length > 0 && !moversOf(item).some((id) => selected.includes(id) || joined.includes(id));
     const className = ["item", item.type, (held || picked?.id === item.id) && "picked", dim && "dim", drag?.id === item.id && "dragging", d * unit < 20 && "tiny"];
-    const text = isMove ? item.memo || "이동" : item.text;
+    const text = textOf(item);
     return (
       <div
         key={item.id}
         data-item={item.id}
         className={className.filter(Boolean).join(" ")}
-        style={{ ...place(t, t + d), translate: drag?.id === item.id && drag.down ? `0 ${drag.down}px` : undefined, "--color": owner?.color ?? (item.pieceId ? PIECE_COLOR : "#777") }}
-        title={`${owner?.name ?? NOTE_KINDS[item.kind]}: ${text}\n끌거나 Shift+←, →로 옮겨요. 앞을 비우면 그만큼 멈춰 있어요${item.type === "line" ? "\n위아래로 끌면 다른 사람의 대사나 지문, 음향·조명이 돼요" : ""}\n오른쪽 끝을 끌면 길이가 바뀌어요\nShift를 누른 채 끌면 여러 막대를 함께 잡아요`}
-        onPointerDown={(e) => dragItem(e, item)}
+        style={{ ...place(t, t + d), translate: drag?.id === item.id && drag.down ? `0 ${drag.down}px` : undefined, "--color": colorOf(item) }}
+        onPointerEnter={(e) => showTip(e, item)}
+        onPointerLeave={() => setTip(null)}
+        onPointerDown={(e) => { setTip(null); dragItem(e, item); }}
       >
         {text}
         <i className={d * unit < 24 ? "grip thin" : "grip"} onPointerDown={(e) => dragEnd(e, item)} />
@@ -321,6 +333,7 @@ export default function Flow({
     />
   );
 
+  const tipped = tip && act.items.find((i) => i.id === tip.id); // 지운 막대면 없다
   const shown = new Set(); // 이미 줄을 그린 사람. 여러 그룹에 들어 있어도 한 줄만 그린다
   function personRow(person, inGroup = false) {
     shown.add(person.id);
@@ -446,6 +459,7 @@ export default function Flow({
         {box && <div className="pick-box" style={box} />}
         <div className="now" style={{ left: LABEL + now * unit }}><b>{songNow ? clockText(fileSecond(songNow, now)) : "지금"}</b></div>
       </div>
+      {tipped && !playing && <BarTip name={nameOf(tipped)} color={colorOf(tipped)} text={textOf(tipped)} isLine={tipped.type === "line"} spot={tip} />}
     </div>
   );
 }

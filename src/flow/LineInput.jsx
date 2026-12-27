@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { NOTE_KINDS } from "../model/notes.js";
 import { isEnter } from "../model/keys.js";
+import { PACES, paceOf } from "../model/path.js";
 
 const EXAMPLES = { direction: "예: 창밖을 본다", cue: "예: 천둥소리" };
 
@@ -53,6 +54,21 @@ export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }
 }
 
 // 이동 막대에 붙이는 메모. Enter를 누르거나 다른 곳을 누르면 저장한다
+// 고른 이동의 빠르기. moves가 여럿이면 한꺼번에 바꾼다
+export function PaceSelect({ moves, onChange }) {
+  const paces = new Set(moves.map(paceOf));
+  const pace = paces.size === 1 ? [...paces][0] : null;
+  return (
+    <label className="memo">
+      빠르기{" "}
+      <select value={pace ?? ""} onChange={(e) => { e.target.blur(); onChange(e.target.value); }}>
+        {!pace && <option value="" disabled>{paces.size > 1 ? "여러 가지" : "직접 맞춤"}</option>}
+        {Object.entries(PACES).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function MemoInput({ item, onSave }) {
   return (
     <label className="memo">

@@ -1,10 +1,27 @@
 import { expect, test } from "vitest";
 import { stage, path } from "./fixtures.js";
-import { finishPath, displayPath, pointAlong, trimEnd, isBackstage, isBehind, backstageRoute, moveLength, keepEnd } from "../path.js";
+import { finishPath, displayPath, pointAlong, trimEnd, isBackstage, isBehind, backstageRoute, moveLength, paceOf, keepEnd } from "../path.js";
 
-test("막대 길이는 무대를 건너는 만큼", () => {
-  expect(moveLength(path([-6, 4], [6, 4]), stage)).toBe(4);
-  expect(moveLength(path([0, 0], [1, 0]), stage)).toBe(1.1);
+test("이동 막대의 길이는 걸은 거리와 빠르기로 정한다", () => {
+  const far = path([-6, 4], [6, 4]); // 12m
+  expect(moveLength(far)).toBeCloseTo(12); // 걷기: 1m에 한 칸(1초에 1.3m)
+  expect(moveLength(far, "fast")).toBeCloseTo(7.8);
+  expect(moveLength(far, "run")).toBeCloseTo(4);
+  expect(moveLength(path([0, 0], [0.2, 0]))).toBe(0.5); // 아주 짧아도 누를 수 있는 길이
+});
+
+test("막대의 길이를 보고 빠르기를 알아낸다. 직접 맞춘 길이면 null이다", () => {
+  const far = path([-6, 4], [6, 4]);
+  for (const pace of ["walk", "fast", "run"]) expect(paceOf({ path: far, d: moveLength(far, pace) })).toBe(pace);
+  expect(paceOf({ path: far, d: 12.1 })).toBe("walk"); // 길의 점을 반올림해서 조금 어긋난 것
+  expect(paceOf({ path: far, d: 9 })).toBe(null);
+  expect(paceOf(undefined)).toBe(null);
+});
+
+test("아주 짧은 이동도 고른 빠르기를 기억한다. 막대를 끌어 길이가 달라지면 잊는다", () => {
+  const near = path([0, 0], [0.7, 0]);
+  expect(paceOf({ path: near, d: moveLength(near, "run"), pace: "run" })).toBe("run");
+  expect(paceOf({ path: near, d: 3, pace: "run" })).toBe(null);
 });
 
 test("손 떨림을 다듬어도 양 끝은 그대로다", () => {

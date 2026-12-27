@@ -13,8 +13,23 @@ export function pathLength(path) {
   return sum;
 }
 
-// 막대의 길이. 무대를 끝에서 끝까지 가로지르면 4다
-export const moveLength = (path, stage) => Math.max(1.1, (pathLength(path) * 4) / stage.width);
+// 이동의 빠르기. perMeter: 1m를 가는 동안 막대가 몇 칸인지. 1초가 1.3칸이라서 걷기는 1초에 1.3m다
+export const PACES = {
+  walk: { name: "걷기", perMeter: 1 },
+  fast: { name: "빠른 걸음", perMeter: 0.65 }, // 1초에 2m
+  run: { name: "뛰기", perMeter: 1 / 3 }, // 1초에 3.9m
+};
+
+// 이동 막대의 길이. pace가 null이면(직접 맞춘 빠르기) 걷기로 본다
+export const moveLength = (path, pace) => Math.max(0.5, pathLength(path) * (PACES[pace] ?? PACES.walk).perMeter);
+
+// 이동의 빠르기. 막대의 길이와 맞는 것을 찾고, 없으면(막대 끝을 끌어 직접 맞췄으면) null이다
+// 아주 짧은 이동은 셋의 길이가 같아서, 골라 둔 것(move.pace)부터 본다. 길의 점을 반올림해서 길이가 조금 달라지므로 3%까지는 같은 것으로 본다
+export function paceOf(move) {
+  if (!move) return null;
+  const fits = (pace) => PACES[pace] && Math.abs(moveLength(move.path, pace) - move.d) < move.d * 0.03;
+  return [move.pace, ...Object.keys(PACES)].find(fits) ?? null;
+}
 
 // 손 떨림 다듬기: 가운데 점을 앞뒤 점과 섞는다. 양 끝은 건드리지 않는다.
 function smooth(points) {

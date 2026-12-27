@@ -26,7 +26,7 @@ export default function App() {
   const show = shows.find((s) => s.id === openId); // 없는 주소면 undefined → 목록을 보여 준다
 
   useEffect(() => {
-    document.title = show ? show.title : "내 공연";
+    document.title = show ? show.title : "블로킹 노트";
   }, [show?.title]);
 
   function create(info) {

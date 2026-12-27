@@ -1,7 +1,7 @@
 import { newId } from "../common/newId.js";
 import { positionAt } from "../model/act.js";
 import { EPS, movesAtLine, moversOf, redrawTargets, reuseOld } from "../model/flow.js";
-import { finishPath, keepEnd, moveLength, pathFrom } from "../model/path.js";
+import { finishPath, keepEnd, moveLength, paceOf, pathFrom } from "../model/path.js";
 import { groupOf, sameMembers } from "../model/show.js";
 import { mixed } from "../model/songs.js";
 
@@ -17,17 +17,17 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     if (!path) return; // 거의 안 움직였으면 아무 일도 없다
     closeForm();
     if (pieceIds.length > 0) return drawTogether(movers, pieceIds, path);
-    const d = moveLength(path, stage);
+    const d = moveLength(path);
     const asGroup = groupOf(show, movers, group?.id);
     // 대사를 골랐거나, 대사와 함께 시작한 이동을 골랐으면 그 대사에 붙여 그린다
     const lineTime = pickedItem?.t ?? (stepping ? now : null); // 대사로 넘겨 온 것도 그 대사를 고른 것과 같다
     if (lineTime !== null && act.items.some((i) => i.type === "line" && Math.abs(i.t - lineTime) < EPS)) {
-      return drawAtLine(movers, path, d, asGroup);
+      return drawAtLine(movers, path, asGroup);
     }
     const redrawsGroup = pickedItem?.groupId && pickedItem.type === "move" && sameMembers(pickedItem.memberIds, movers);
 
     if (redrawsGroup) {
-      changeItems((items) => replaceItems(items, [{ ...pickedItem, path, d }]));
+      changeItems((items) => replaceItems(items, [{ ...pickedItem, path, d: moveLength(path, paceOf(pickedItem)) }]));
       say("함께 가는 길을 다시 그렸어요");
     } else if (asGroup) {
       const item = { id: newId(), type: "move", groupId: asGroup.id, memberIds: asGroup.memberIds, d, memo: "", path };
@@ -36,7 +36,7 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     } else {
       const old = redrawTargets(act.items, movers, pickedItem?.id);
       if (old) {
-        changeItems((items) => replaceItems(items, old.map((i) => ({ ...i, path: pathOfMover(i.personId, path), d }))));
+        changeItems((items) => replaceItems(items, old.map((i) => ({ ...i, path: pathOfMover(i.personId, path), d: moveLength(path, paceOf(i)) }))));
         say(`${namesOf(movers)}: 길을 다시 그렸어요`);
       } else {
         const added = movers.map((id) => ({ id: newId(), type: "move", personId: id, d, memo: "", path: pathOfMover(id, path) }));
@@ -52,7 +52,9 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
   function drawTogether(movers, pieceIds, path) {
     const all = [...movers, ...pieceIds];
     const asGroup = groupOf(show, movers, group?.id);
-    const base = { type: "move", d: moveLength(path, stage), memo: "" };
+    const lineTime = pickedItem?.t ?? (stepping ? now : null);
+    const { old, at } = movesAtLine(act.items, all, lineTime ?? now);
+    const base = { type: "move", d: moveLength(path, paceOf(old[0])), memo: "" };
     const alone = (id, owner) => ({ ...base, ...owner, id: newId(), path: pathOfMover(id, path) });
     const added = [
       ...(asGroup ? [{ ...base, id: newId(), groupId: asGroup.id, memberIds: asGroup.memberIds, path }] : movers.map((id) => alone(id, { personId: id }))),
@@ -62,8 +64,6 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     const fit = (list, placed) => list.map((i) => (i.groupId ? { ...fitGroupMove(i, placed, movers.at(-1)), d: base.d } : i));
     const name = `${asGroup?.name ?? namesOf(movers)}, ${piecesText(pieceIds)}`;
 
-    const lineTime = pickedItem?.t ?? (stepping ? now : null);
-    const { old, at } = movesAtLine(act.items, all, lineTime ?? now);
     const onLine = lineTime !== null && act.items.some((i) => i.type === "line" && Math.abs(i.t - lineTime) < EPS);
     const redraws = pickedItem && all.every((id) => old.some((i) => moversOf(i).includes(id))); // 고른 막대와 함께 출발하던 길을 모두 다시 그린다
     if (onLine || redraws) {
@@ -87,17 +87,17 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
   function fitGroupMove(item, placed, lead) {
     const { t } = placed.find((i) => i.id === item.id);
     const path = keepEnd(item.path, positionAt(act, lead, now, stage), positionAt({ ...act, items: placed }, lead, t, stage));
-    return { ...item, path, d: moveLength(path, stage) };
+    return { ...item, path, d: moveLength(path, paceOf(item)) };
   }
 
   // 대사에 붙은 길. 대사의 때는 바꾸지 않고, "지금"도 그 대사에 둔다. 이어서 다른 사람을 그리면 같은 대사에서 움직인다
-  function drawAtLine(movers, path, d, nowGroup) {
+  function drawAtLine(movers, path, nowGroup) {
     const { old, at } = movesAtLine(act.items, movers, now);
     // 그룹의 구성원을 바꾼 뒤에도, 옛 구성원이 함께 가던 길은 함께 가는 길로 다시 그린다
     const before = old.find((i) => i.groupId && sameMembers(i.memberIds, movers));
     const asGroup = nowGroup ?? (before && { ...show.groups.find((g) => g.id === before.groupId), memberIds: before.memberIds });
-    // 이미 있던 길이면 이름표(id)와 메모는 그대로 둔다
-    const itemFor = (who, before) => ({ type: "move", d, id: before?.id ?? newId(), memo: before?.memo ?? "", ...who });
+    // 이미 있던 길이면 이름표(id)와 메모, 빠르기는 그대로 둔다
+    const itemFor = (who, before) => ({ type: "move", d: moveLength(path, paceOf(before)), id: before?.id ?? newId(), memo: before?.memo ?? "", pace: before?.pace, ...who });
 
     let added;
     if (asGroup) {

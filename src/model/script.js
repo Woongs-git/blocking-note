@@ -4,14 +4,16 @@ import { EPS, lineLength, membersOf, removeItem, totalOf } from "./flow.js";
 import { namesIn, noteKind } from "./notes.js";
 import { addPeople, editAct } from "./show.js";
 
-const NAME = "[^:：()（）.?!…\"“”]{1,12}?";
+const NAME = "[^:：()（）[\\].?!…\"“”]{1,12}?";
 const ASIDE = "(?:[(（][^)）]*[)）])?"; // 이름 뒤의 (웃으며)
-// 이름을 적는 방식들. 쌍점, 탭이나 여러 칸, 이름만 있는 줄, 한 칸
+// 이름을 적는 방식들. [대괄호], 쌍점, 탭이나 여러 칸, 이름만 있는 줄, 한 칸
+const BRACKET = new RegExp(`^\\[(${NAME})\\]\\s*(${ASIDE})\\s*[:：]?\\s*(.+)$`);
+const BRACKET_ALONE = new RegExp(`^\\[(${NAME})\\]\\s*(${ASIDE})$`);
 // 쌍점 양쪽이 모두 숫자면 "10:30" 같은 시각이다
 const COLON = new RegExp(`^(${NAME})\\s*(${ASIDE})\\s*(?:(?<!\\d)[:：]|[:：](?!\\d))\\s*(.*)$`);
 const GAP = new RegExp(`^(${NAME})(${ASIDE})(?:\\t|\\s{2,})\\s*(.+)$`);
 const ALONE = new RegExp(`^(${NAME})\\s*(${ASIDE})$`);
-const SPACE = new RegExp(`^([^\\s:：()（）.,?!…"“”]{1,12}?)(${ASIDE}) (.+)$`);
+const SPACE = new RegExp(`^([^\\s:：()（）[\\].,?!…"“”]{1,12}?)(${ASIDE}) (.+)$`);
 
 const PAGE_NUMBER = /^[-–—\s]*\d{1,4}(\s*\/\s*\d{1,4})?[-–—\s]*$/;
 const INNER = /[(（[][^()（）[\]]*[)）\]]/g; // 안에 괄호가 더 없는 괄호
@@ -44,6 +46,8 @@ function chooseStyle(lines, known) {
 
   const repeated = (name, count) => isKnown(name) || count >= 2;
   const styles = [
+    style(BRACKET, () => true),
+    style(BRACKET_ALONE, repeated),
     style(COLON, () => true),
     style(GAP, repeated),
     style(ALONE, repeated),

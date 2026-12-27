@@ -5,7 +5,7 @@ import DragEdge from "../common/DragEdge.jsx";
 import ConfirmDialog from "../common/ConfirmDialog.jsx";
 import PieceBar, { DrawBar } from "../stage/PieceBar.jsx";
 import PickBar from "../stage/PickBar.jsx";
-import LineInput, { MemoInput } from "../flow/LineInput.jsx";
+import LineInput, { MemoInput, PaceSelect } from "../flow/LineInput.jsx";
 import MembersDialog from "../cast/MembersDialog.jsx";
 import MetronomeBar from "../music/MetronomeBar.jsx";
 import MusicDialog from "../music/MusicDialog.jsx";
@@ -25,7 +25,7 @@ import { EPS, lineLength, membersOf, moveItems, movesAtLine, sameWords, speedTex
 import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/panel.js";
 import { isSong, linesAfter, mixed, songNear } from "../model/songs.js";
 import { NOTE_KINDS, moveNote } from "../model/notes.js";
-import { finishPath, isBehind, keepEnd, moveLength, pathFrom } from "../model/path.js";
+import { finishPath, isBehind, keepEnd, moveLength, PACES, paceOf, pathFrom } from "../model/path.js";
 import { snapPoint } from "../model/piece.js";
 import { insertScript, removeRows } from "../model/script.js";
 import {
@@ -410,6 +410,21 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     else say(d < item.d ? "짧게 줄였어요" : "길게 늘였어요");
   }
 
+  const pickedMoves = (pickedItem ? [pickedItem] : pickedItems).filter((i) => i.type === "move");
+
+  // 고른 이동의 빠르기를 바꾼다. 길은 그대로이고 막대의 길이만 달라진다
+  function changePace(pace) {
+    settle();
+    changeItems((items) => ({
+      items: pickedMoves
+        .reduce((rest, move) => resizeItem(rest, move.id, moveLength(move.path, pace)), items)
+        .map((i) => (pickedMoves.some((move) => move.id === i.id) ? { ...i, pace } : i)),
+      now: pickedItem?.t ?? now,
+    }));
+    if (pickedItem) holdItem(pickedItem);
+    say(`빠르기를 ‘${PACES[pace].name}’로 바꿨어요`);
+  }
+
   // 글 막대를 다른 줄에 놓았다. place: 그 줄 { name, owner }
   function dropLine(item, { name, owner }, t) {
     settle();
@@ -530,14 +545,14 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const walked = keepEnd(drawn, snapPoint(drawn.at(-1), snap), drawn.at(-1)); // "0.5m 맞춤"이면 도착 자리도 맞춘다
     setForm(null);
     const path = pathFrom(positionAt(act, piece.id, now, stage), walked);
-    const d = moveLength(path, stage);
     const redrawn = pickedItem?.pieceId === piece.id ? pickedItem : null; // 막대를 골랐으면 그 길을 다시 그린다
+    const d = moveLength(path, paceOf(redrawn));
     const fresh = { id: newId(), type: "move", pieceId: piece.id, memo: "", d, path };
 
     if (act.items.some((i) => i.type === "line" && Math.abs(i.t - now) < EPS)) {
       // 대사가 시작하는 때면 배역의 길처럼 그 대사에 붙인다. 대사의 때는 밀리지 않는다
       const { old, at } = movesAtLine(act.items, [piece.id], now);
-      const item = { ...fresh, id: old[0]?.id ?? fresh.id, memo: old[0]?.memo ?? "" };
+      const item = { ...fresh, id: old[0]?.id ?? fresh.id, memo: old[0]?.memo ?? "", d: moveLength(path, paceOf(old[0])) };
       changeItems((items) => ({ items: insertAtLine(items, old, [item], at), now: at }));
       setPicked({ kind: "item", id: item.id });
       return say(`${piece.name}: ${at > now ? "앞의 이동이 끝난 뒤에 출발해요" : "이 대사에서 움직여요. 함께 움직일 사람이 있으면 이어서 그리세요"}`);
@@ -782,6 +797,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       {/* 접어도 지우지 않고 감추기만 한다. 적다 만 글이 남아 있게 */}
       <div className="writing" hidden={flowSize.hidden || flowSize.folded}>
         <LineInput owner={lineOwner} noteKind={editingLine?.kind ?? writing} editing={editingLine} onSubmit={submitLine} onSave={saveLine} />
+        {pickedMoves.length > 0 && <PaceSelect moves={pickedMoves} onChange={changePace} />}
         {pickedItem?.type === "move" && (
           <MemoInput
             item={pickedItem}

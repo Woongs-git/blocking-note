@@ -15,6 +15,7 @@
   --on-light: #2a1a00;
   --mark: var(--light); /* 고른 것의 테두리와 "지금" 선. 연습실의 형광펜 색은 선으로 쓰면 안 보여서 따로 둔다 */
   --glow: #3f3a33;
+  --actor: var(--light); /* 로고에서 배우를 나타내는 점 */
   --danger: #ffa598;
   --danger-solid: #b3261e;
   /* 무대: 조명을 받은 나무 바닥과 캄캄한 윙 */
@@ -66,6 +67,7 @@
   --on-light: #1c2430;
   --mark: #1c2430; /* 연필 */
   --glow: #fff3ae;
+  --actor: #c94a2c;
   --danger: #b3261e;
   --floor-lit: #fff;
   --floor: #fff;
@@ -108,22 +110,47 @@ button.main, button[aria-pressed="true"] { background: var(--light); border-colo
 .warning button:not(.main) { padding: 1px 8px; color: inherit; background: transparent; border-color: currentColor; }
 
 /* 내 공연 */
-.home { flex: 1; min-height: 0; overflow: auto; padding: 44px max(24px, calc(50% - 460px)); }
-.home header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.home { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 34%) minmax(0, 1fr); background: var(--wing); }
+.home-side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: clamp(20px, 6vh, 56px) clamp(24px, 4vw, 60px) 20px; background: var(--bg); }
+.home header { display: flex; align-items: flex-start; justify-content: space-between; }
 .home header button { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; }
-.home h1 { margin: 0; font-size: 26px; }
+.logo { height: clamp(48px, 10vh, 84px); fill: none; stroke: var(--ink); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.logo circle { fill: var(--actor); stroke: none; }
+.home h1 { margin: 20px 0 0; font-size: clamp(34px, 3.9vw, 56px); font-weight: 800; line-height: 1.1; letter-spacing: -0.045em; white-space: nowrap; }
+.home .about { margin: 14px 0 24px; font-size: 17px; color: var(--soft); }
 .starts { display: flex; align-items: center; gap: 10px; }
 .home .starts > * { padding: 10px 18px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin: 22px 0 0; padding: 0; list-style: none; }
-.card { min-width: 0; padding: 6px 6px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.card .open { display: block; width: 100%; padding: 12px; text-align: left; background: transparent; border: 0; overflow-wrap: anywhere; }
-.card .open:hover { background: var(--hover); }
-.card b { display: block; font-size: 20px; letter-spacing: -0.02em; }
-.card small { display: block; font-size: 13px; color: var(--soft); }
-.card .title { width: calc(100% - 24px); margin: 12px; }
-.card .tools { display: flex; gap: 6px; padding: 4px 3px; } /* 버튼의 글자가 제목과 같은 줄에서 시작하게 */
-.card .tools button { padding: 4px 9px; font-size: 13px; }
-.home-notice { min-height: 36px; }
+.home .starts .file-button:not(:hover) { background: transparent; border-color: transparent; }
+.home-notice { font-size: 14px; word-break: keep-all; }
+.home-notice p { margin: 14px 0 0; }
+.home h2 { margin: 30px 0 6px; font-size: 14px; font-weight: 400; color: var(--soft); }
+.shows { margin: 0; padding: 0; list-style: none; }
+.shows li { display: flex; align-items: center; min-height: 58px; border-top: 1px solid var(--line); }
+.shows .open { flex: 1; min-width: 0; padding: 8px; margin-left: -8px; text-align: left; background: transparent; border: 0; overflow-wrap: anywhere; }
+.shows li:hover .open b { text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.shows b { display: block; font-size: 18px; line-height: 1.3; letter-spacing: -0.02em; }
+.shows small { display: block; font-size: 13px; color: var(--soft); }
+.shows .title { flex: 1; min-width: 0; margin-right: 8px; }
+/* 공연마다 하는 일은 마우스를 올리거나 Tab으로 갔을 때만 또렷해진다 */
+.shows .tools { display: flex; opacity: 0.6; }
+.shows li:is(:hover, :focus-within) .tools { opacity: 1; }
+.shows .tools button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: transparent; border-color: transparent; }
+.shows .tools button:hover { background: var(--hover); }
+.shows .tools svg { width: 17px; height: 17px; }
+
+/* 첫 화면의 무대: 열면 배우들이 길을 따라 한 번 걸어간다 */
+.home-stage { width: 100%; height: 100%; min-height: 0; pointer-events: none; }
+.home-stage .floor text { display: none; }
+.home-stage .walk path { stroke-dasharray: 1; animation: draw-walk 2.6s var(--wait) ease-in-out backwards; }
+.home-stage .from { stroke: #fff; stroke-width: 2; }
+.home-stage .dot { offset-distance: 100%; offset-rotate: 0deg; animation: walk-on 2.6s var(--wait) ease-in-out backwards; }
+.home-stage .says { fill: var(--paper); animation: say 0.3s 3.1s backwards; }
+.home-stage .says text { font-size: 18px; font-weight: 600; fill: var(--on-paper); text-anchor: middle; }
+@keyframes draw-walk { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes walk-on { from { offset-distance: 0%; } }
+@keyframes say { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .home-stage * { animation: none !important; } }
+@media (max-width: 820px) { .home { grid-template-columns: 1fr; } .home-stage { display: none; } }
 
 button.danger { color: var(--danger); }
 
@@ -170,9 +197,9 @@ button.danger.solid { background: var(--danger-solid); border-color: var(--dange
 .quiet:not([aria-pressed="true"]) { background: transparent; border-color: transparent; }
 .quiet:not([aria-pressed="true"]):hover:enabled { background: var(--hover); }
 /* 무대와 막대가 먼저 보이게, 늘 떠 있는 버튼은 테두리와 바탕을 비운다 */
-:is(.script header:not(.erasing), .player, .writing, .card .tools) button:not(.main) { border-color: transparent; }
-:is(.script header:not(.erasing), .player, .writing, .card .tools) button:not(.main, :hover) { background: transparent; }
-:is(.script header, .player, .writing, .card .tools) button:not(.main):hover:enabled { background: var(--hover); }
+:is(.script header:not(.erasing), .player, .writing) button:not(.main) { border-color: transparent; }
+:is(.script header:not(.erasing), .player, .writing) button:not(.main, :hover) { background: transparent; }
+:is(.script header, .player, .writing) button:not(.main):hover:enabled { background: var(--hover); }
 .quiet.add:not([aria-pressed="true"]) { color: var(--soft); }
 .bar.cast button[aria-pressed="false"], .acts button[aria-pressed="false"], .acts button:not([aria-pressed]) { border-color: transparent; }
 .bar.cast button[aria-pressed="false"]:not(.quiet) { background: var(--button); }
@@ -294,8 +321,9 @@ button.danger.solid { background: var(--danger-solid); border-color: var(--dange
 .line-input label { font-weight: 700; }
 .line-input input { flex: 1; min-width: 0; }
 .writing input { background: var(--bg); border-color: transparent; }
-.memo { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.memo { white-space: nowrap; display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .memo input { width: 210px; font-weight: 400; }
+.memo select { font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: 0; border-radius: var(--round); padding: 5px 6px; }
 
 /* 대본 */
 .side { flex: none; container-type: inline-size; }
@@ -331,7 +359,7 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .script li { scroll-margin-top: 44px; border-left: 4px solid transparent; }
 .script li.held, .script li.current { background: var(--glow); border-left-color: var(--light); }
 .script .words { display: block; width: 100%; padding: 6px 14px 4px 10px; line-height: 1.5; text-align: left; white-space: normal; background: transparent; border: 0; border-radius: 0; }
-:is(.home h1, .card b, .bar .title, .script .words) { font-family: var(--reading); }
+:is(.home h1, .shows b, .bar .title, .script .words) { font-family: var(--reading); }
 [data-theme="studio"] .script .words { font-size: 16px; } /* 명조는 같은 크기라도 작아 보인다 */
 .script .words b { display: block; font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.3; }
 .script .note, .result .note { color: var(--soft); font-style: italic; }
@@ -426,6 +454,12 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .grip.thin::after { display: none; }
 .grip::after { content: ""; position: absolute; top: 4px; right: 3px; bottom: 4px; width: 2px; background: currentColor; border-radius: 1px; opacity: 0.45; }
 .item.dragging { z-index: 2; }
+/* 막대 설명: 대사는 또렷하게, 쓰는 방법은 작고 흐리게. 스쳐 지나갈 때는 뜨지 않게 조금 기다린다 */
+.bar-tip { position: fixed; z-index: 30; box-sizing: border-box; max-width: 340px; padding: 10px 12px; font-size: 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: none; animation: say 0.12s 0.35s backwards; }
+.bar-tip b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.bar-tip p { margin: 2px 0 0; }
+.bar-tip em { color: var(--soft); }
+.bar-tip ul { margin: 8px 0 0; padding: 7px 0 0; list-style: none; font-size: 12px; color: var(--soft); border-top: 1px solid var(--line); }
 .row.drop, .row.drop .label { background: var(--hover); }
 .ghost { position: absolute; top: 35px; height: 7px; border-radius: 4px; opacity: 0.45; cursor: pointer; }
 .now { position: absolute; top: 0; bottom: 0; z-index: 5; width: 2px; background: var(--mark); pointer-events: none; }
