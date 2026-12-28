@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Modal from "../common/Modal.jsx";
 import { timeAtSecond } from "../model/music.js";
 import { fileOf } from "../model/songs.js";
-import { musicLength, saveMusic } from "./musicStore.js";
+import { musicLength, readMusic, saveMusic } from "./musicStore.js";
 
 // 노래를 넣는 창. song이 있으면 파일이 없어진 그 노래의 파일을 다시 고른다. fits(길이): 그 노래에 맞는 파일인지
 // 파일은 이 브라우저에만 저장된다
@@ -35,7 +35,9 @@ export default function MusicDialog({ song, fits, hasLines, onChoose, onClose })
         setMessage("원래 음악보다 짧은 파일. 같은 음악의 파일 선택");
         return setBusy(false);
       }
-      const id = song ? fileOf(song) : crypto.randomUUID(); // 다시 고르면 같은 이름표로 넣는다. 다른 컴퓨터의 같은 파일과 끊어지지 않게
+      // 다시 고르면 같은 이름표로 넣는다. 다른 컴퓨터의 같은 파일과 끊어지지 않게
+      // 그 이름표에 이미 파일이 있으면 새 이름표를 쓴다. 불러온 공연과 이름표가 같은 다른 공연의 음악을 덮지 않게
+      const id = song && !(await readMusic(fileOf(song))) ? fileOf(song) : crypto.randomUUID();
       await saveMusic(id, file);
       if (!open.current) return;
       const name = file.name.normalize("NFC").replace(/\.[^.]+$/, ""); // 맥의 한글 파일 이름은 자음과 모음이 나뉘어 있다

@@ -12,7 +12,7 @@ const shiftOf = (items, song) => items.find((i) => i.id === song.id).t - song.t;
 // openedSong: 파일을 다시 고르는 노래. metronomeSong: 박자 칸에 나오는 노래. 없으면 null
 export function createSongActions({ act, now, setPicked, say }, { changeItems, changeShow, settle, music, openedSong, metronomeSong, setFlowSize, wholeUnit }) {
   function putSong(song, push) {
-    const items = openedSong ? relinkSong(act.items, openedSong.id, song) : addSong(act.items, song, now, push);
+    const items = openedSong ? relinkSong(act.items, openedSong.id, { ...song, file: song.id }) : addSong(act.items, song, now, push);
     changeItems(() => ({ items, now: items.find((i) => i.id === (openedSong ?? song).id).t }));
     if (openedSong) music.reload(fileOf(openedSong)); // 파일의 이름표가 그대로라서, 다시 읽으라고 알려 준다
     setFlowSize((size) => ({ ...size, unit: Math.min(size.unit, wholeUnit(items)) })); // 노래는 이동보다 훨씬 길다. 넣자마자 장 전체가 보이게

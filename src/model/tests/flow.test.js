@@ -80,11 +80,8 @@ test("재생은 끝에서 멈춘다", () => {
   expect(playTime(1, 60000, 9)).toEqual({ now: 9, done: true });
 });
 
-test("두 배로 앞으로 가거나 뒤로 가고, 뒤로 가면 처음에서 멈춘다", () => {
+test("두 배로 재생하면 같은 시간에 두 배를 간다", () => {
   expect(playTime(1, 1000, 9, 2)).toEqual({ now: 3.6, done: false });
-  expect(playTime(5, 1000, 9, -2)).toEqual({ now: 2.4, done: false });
-  expect(playTime(5, 60000, 9, -2)).toEqual({ now: 0, done: true });
-  expect(playTime(9, 0, 9, -2)).toEqual({ now: 9, done: false }); // 맨 끝에서 뒤로 가기를 눌러도 바로 멈추지 않는다
 });
 
 test("절반 빠르기로 가면 같은 시간에 반만 가고, 끝에서 멈춘다", () => {
@@ -97,14 +94,11 @@ test("절반 빠르기일 때도 무엇을 하는 중인지 알려 준다", () =
   expect(speedText(0.5)).toBe("0.5배속 재생 중");
 });
 
-test("빠르기 버튼을 누를 때마다 2, 3, 4배로 빨라지고, 그다음은 보통이다", () => {
-  const press = (times, button, from) => Array.from({ length: times }).reduce((speed) => nextSpeed(speed, button), from);
-  expect([1, 2, 3, 4, 5].map((times) => press(times, "forward", 0))).toEqual([2, 3, 4, 1, 2]);
-  expect([1, 2, 3, 4].map((times) => press(times, "rewind", 1))).toEqual([-2, -3, -4, 1]);
-  expect([1, 2].map((times) => press(times, "slow", 1))).toEqual([0.5, 1]);
-  expect(nextSpeed(3, "rewind")).toBe(-2); // 다른 버튼을 누르면 그 버튼의 처음부터
+test("빠르기 버튼은 누를 때마다 2, 3, 4배로 빨라지고, 절반을 거쳐 보통으로 돌아온다", () => {
+  const seen = [1];
+  for (let i = 0; i < 5; i += 1) seen.push(nextSpeed(seen.at(-1)));
+  expect(seen).toEqual([1, 2, 3, 4, 0.5, 1]);
   expect(speedText(4)).toBe("4배속 재생 중");
-  expect(speedText(-3)).toBe("3배속 되감는 중");
 });
 
 const row = [move("m1", "a", 0, 1), move("m2", "b", 1, 1), move("m3", "a", 2, 1)];

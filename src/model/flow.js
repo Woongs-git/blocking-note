@@ -121,18 +121,16 @@ export const timeAtSecond = (seconds) => seconds * PLAY_SPEED;
 
 // 빠르기마다 화면에 보여 줄 안내 글
 export function speedText(speed) {
-  if (speed === 1) return "재생 중";
-  return `${Math.abs(speed)}배속 ${speed < 0 ? "되감는" : "재생"} 중`;
+  return speed === 1 ? "재생 중" : `${speed}배속 재생 중`;
 }
 
-// 빠르기 버튼을 누를 때마다 다음 빠르기로 간다. 끝까지 갔으면 보통 빠르기(1)로 돌아온다
-const SPEEDS = { slow: [0.5], forward: [2, 3, 4], rewind: [-2, -3, -4] };
-export const nextSpeed = (speed, button) => [...SPEEDS[button], 1][SPEEDS[button].indexOf(speed) + 1];
+// 빠르기 버튼을 누를 때마다 다음 빠르기로 간다. 끝까지 갔으면 처음(1)으로 돌아온다
+const SPEEDS = [1, 2, 3, 4, 0.5];
+export const nextSpeed = (speed) => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
 
-// speed: 0.5는 절반, 1은 보통, 2~4는 그만큼 빠르게, 음수는 뒤로
+// speed: 0.5는 절반, 1은 보통, 2~4는 그만큼 빠르게
 export function playTime(from, elapsedMs, total, speed = 1) {
   const now = from + (elapsedMs / 1000) * PLAY_SPEED * speed;
-  if (speed < 0) return now <= 0 ? { now: 0, done: true } : { now, done: false };
   return now >= total ? { now: total, done: true } : { now, done: false };
 }
 

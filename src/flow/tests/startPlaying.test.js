@@ -63,15 +63,6 @@ test("가운데서 시작하고, 빠르기만큼 빨리 간다", async () => {
   }
 });
 
-test("뒤로 가면 처음에서 멈추고, 음악은 틀지 않는다", async () => {
-  const { seen, music } = playing([song("s1", 0, 20)], { from: timeAtSecond(3), speed: -2 });
-  await pass(1);
-  expect(seen.now).toBeCloseTo(timeAtSecond(1));
-  await pass(1);
-  expect(seen).toMatchObject({ now: 0, ended: 1, said: ["처음에 도달"] });
-  expect(music.play).not.toHaveBeenCalled();
-});
-
 test("멈추면 '지금'이 그 자리에 있고 소리도 멈춘다", async () => {
   const { seen, music, player } = playing([song("s1", 0, 20)]);
   await pass(1);

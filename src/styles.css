@@ -446,9 +446,7 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .player button { display: flex; align-items: center; justify-content: center; gap: 1px; width: 46px; font-size: 13px; height: 32px; padding: 0; }
 .player button.main { width: 62px; border-radius: 99px; }
 .flow-tools { position: absolute; right: 14px; display: flex; align-items: center; gap: 10px; height: 32px; }
-.bar-length { display: flex; align-items: center; gap: 5px; font-size: 13px; }
 .player .flow-tools button { width: 32px; height: 28px; }
-.player .flow-tools .wide { width: auto; gap: 4px; height: 28px; padding: 0 10px; font-size: 13px; }
 .player.small { padding: 2px 14px; } /* 막대 칸을 숨겼을 때 */
 .player.small .flow-tools, .player.small button, .player.small .flow-tools button { height: 24px; }
 .player.small svg { width: 16px; height: 16px; }

@@ -81,7 +81,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const [form, setForm] = useState(null); // 이름 칸이 열려 있으면 무엇의 이름인지 { kind, id 또는 ids }. 고른 것이 바뀌어도 처음 연 대상을 고친다
   const [writing, setWriting] = useState("cue"); // 아무도 고르지 않고 적으면 무엇이 되는지. "direction"(지문) | "cue"(음향·조명)
   const [dragText, setDragText] = useState(null); // 끄는 동안 보여 줄 "민수 → 하수 8 · 업 4"
-  const { speed, play, pause, jump } = usePlayback(editor, music);
+  const { speed, rate, play, changeRate, pause, jump } = usePlayback(editor, music);
   const playing = speed !== 0;
   useMetronome(metronome, speed, act.items, music.heard);
   const [clicked, setClicked] = useState(null); // 방금 직접 누른 배역들
@@ -110,15 +110,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     setPicked(null);
     say("");
-    play(now >= total - 0.001 ? 0 : now, 1);
-  }
-
-  // 빠르기 버튼(rewind, slow, forward)
-  function playAt(button) {
-    settle();
-    setPicked(null);
-    say("");
-    play(now, nextSpeed(speed, button));
+    play(now >= total - 0.001 ? 0 : now);
   }
 
   // ── 하나씩 넘기기 ──
@@ -852,18 +844,15 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       )}
 
       <Player
-        speed={speed}
+        playing={playing}
+        rate={rate}
         canGoBack={previousStop !== null}
         canGoNext={nextStop !== null}
-        canRewind={now > 0.05}
-        canForward={now < total - 0.05}
         onFirst={() => { settle(); setPicked(null); editor.setNow(0); say(""); }}
         onPrevious={() => step(previousStop)}
         onToggle={togglePlay}
-        onSpeed={playAt}
+        onRate={() => changeRate(nextSpeed(rate), now)}
         onNext={() => step(nextStop)}
-        unit={flowSize.unit}
-        onUnit={(unit) => setFlowSize({ ...flowSize, unit })}
         onFit={() => setFlowSize({ ...flowSize, unit: wholeUnit(act.items) })}
         flowHidden={flowSize.hidden}
         onToggleFlow={() => setFlowSize({ ...flowSize, hidden: !flowSize.hidden })}

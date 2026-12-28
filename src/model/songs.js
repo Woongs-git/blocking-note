@@ -173,13 +173,15 @@ export function isRightFile(song, seconds) {
 export const samePiece = (song) => (item) => isSong(item) && fileOf(item) === fileOf(song); // 같은 파일의 조각인지
 
 // 없어진 파일을 다시 골랐다. name과 d는 새 파일의 이름과 길이. 박자와 구간 이름표, 파일의 이름표(file)는 그대로다
+// file: 파일을 새 이름표로 넣었으면 그 이름표
 // 다듬거나 나눈 노래는 그 모양을 지키고, 새 파일이 조금 짧으면 끝만 줄인다. 조각이 안 남을 만큼 짧으면 null
-export function relinkSong(items, id, { name, d }) {
+export function relinkSong(items, id, { name, d, file }) {
   const old = find(items, id);
-  if (old.full === undefined) return shiftFrom(items, endOf(old), tailShift(items, old, old.t + d)).map((i) => (i.id === id ? { ...i, name, d } : i));
+  const changed = file && file !== fileOf(old) ? { name, file } : { name };
+  if (old.full === undefined) return shiftFrom(items, endOf(old), tailShift(items, old, old.t + d)).map((i) => (i.id === id ? { ...i, ...changed, d } : i));
   const isPiece = samePiece(old);
   const full = secondsAt(d);
-  const fitted = items.map((i) => (isPiece(i) ? { ...i, name, full, d: Math.min(i.d, timeAtSecond(full - (i.from ?? 0))) } : i));
+  const fitted = items.map((i) => (isPiece(i) ? { ...i, ...changed, full, d: Math.min(i.d, timeAtSecond(full - (i.from ?? 0))) } : i));
   return fitted.some((i) => isPiece(i) && i.d < SHORTEST - EPS) ? null : fitted;
 }
 

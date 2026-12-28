@@ -23,11 +23,13 @@ export function readShowFile(text, id, titles) {
   } catch {
     return null;
   }
-  if (file?.app !== APP || file.version !== VERSION || !isReadable(file.show) || !isSafe(file.show)) return null;
-  const { title } = file.show;
+  if (file?.app !== APP || file.version !== VERSION || !isReadable(file.show)) return null;
+  const show = fillSongs(fillKinds(file.show)); // 옛 모양이면 지금 모양으로 바꾼 다음에 확인한다
+  if (!isSafe(show)) return null;
+  const { title } = show;
   let name = title;
   for (let n = 2; titles.includes(name); n += 1) name = `${title} (${n})`;
-  return fillSongs(fillKinds({ ...file.show, id, title: name }));
+  return { ...show, id, title: name };
 }
 
 // 윈도우와 맥에서 파일 이름에 못 쓰는 글자는 뺀다

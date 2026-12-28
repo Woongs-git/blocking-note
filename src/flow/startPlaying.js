@@ -3,14 +3,14 @@ import { syncTime } from "../model/music.js";
 import { isJoined, songAt } from "../model/songs.js";
 
 // 재생을 시작한다. 시간이 흐르는 만큼 "지금"을 옮기고, 노래 안에서는 소리에 맞춘다. 화면(React)은 모른다
-// items: 지금의 막대들을 주는 함수(재생하는 사이에 고칠 수 있다). onEnd: 끝이나 처음에 닿았을 때
+// items: 지금의 막대들을 주는 함수(재생하는 사이에 고칠 수 있다). onEnd: 끝에 닿았을 때
 export function startPlaying({ from: first, speed, total, items, music, setNow, onEnd, say }) {
   let playFrom = first; // 재생을 시작한 "지금"
   let playStart = 0; // 재생을 시작한 진짜 시각
   let frame = null;
   let turn = 0; // 소리를 기다리는 사이에 멈추거나 다른 때로 갔는지 알 수 있게 센다
   let song = null; // 지금 나오는 노래의 id. 노래 사이의 대사에서는 null
-  const songIdAt = (t) => (speed > 0 ? songAt(items(), t)?.id ?? null : null); // 뒤로 갈 때는 소리가 없다
+  const songIdAt = (t) => songAt(items(), t)?.id ?? null;
 
   // 노래 안이면, 소리가 나기 시작한 다음에 사람들을 움직인다
   async function start(from) {
@@ -35,7 +35,7 @@ export function startPlaying({ from: first, speed, total, items, music, setNow, 
       setNow(from);
       return start(from);
     }
-    const heard = at.done || speed < 0 ? at.now : syncTime(at.now, music.heard());
+    const heard = at.done ? at.now : syncTime(at.now, music.heard());
     if (heard !== at.now) { // 음악과 어긋났으면 음악에 맞춰 다시 센다
       playFrom = heard;
       playStart = time;
@@ -43,7 +43,7 @@ export function startPlaying({ from: first, speed, total, items, music, setNow, 
     setNow(heard);
     if (at.done) {
       onEnd();
-      say(speed < 0 ? "처음에 도달" : "재생 끝");
+      say("재생 끝");
     } else frame = requestAnimationFrame(tick);
   }
 

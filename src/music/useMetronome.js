@@ -27,7 +27,7 @@ export function useMetronome(on, speed, songs, heard) {
   useEffect(() => () => speaker.current?.close(), []);
 
   useEffect(() => {
-    if (!on || speed <= 0) return;
+    if (!on || speed === 0) return;
     const ctx = (speaker.current ??= new AudioContext()); // 켤 때마다 새로 만들면 첫 박이 늦는다
     let planned = null; // 파일의 몇 초까지 예약했는지
     const timer = setInterval(() => {

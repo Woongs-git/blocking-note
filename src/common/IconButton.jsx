@@ -2,10 +2,6 @@
 const SHAPES = {
   first: "M5 5h2.5v14H5zM19.5 5v14l-6-5v5l-6-7 6-7v5z",
   previous: "M15.5 4.5 17.6 6.6 12.2 12l5.4 5.4-2.1 2.1L8 12z",
-  rewind: "M12 5v14l-8.5-7zM20.5 5v14L12 12z",
-  forward: "M12 5v14l8.5-7zM3.5 5v14l8.5-7z",
-  // 막대 두 개를 지나 천천히 가는 재생
-  slow: "M4 5h2v14H4zM8 5h2v14H8zM12 5v14l8.5-7z",
   magnify: "M10 3a7 7 0 1 0 4.2 12.6l5 5 1.6-1.6-5-5A7 7 0 0 0 10 3zM10 5a5 5 0 1 1 0 10a5 5 0 0 1 0-10zM9 7h2v2h2v2h-2v2H9v-2H7V9h2z",
   hand: "M12 2l3.5 4H13v5h5V8.5l4 3.5-4 3.5V13h-5v5h2.5L12 22l-3.5-4H11v-5H6v2.5L2 12l4-3.5V11h5V6H8.5z",
   back: "M11 5l1.5 1.5L8 11h12v2H8l4.5 4.5L11 19l-7-7z",

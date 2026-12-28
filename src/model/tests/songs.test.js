@@ -290,3 +290,10 @@ test("파일을 잘못 골랐다가 되돌리면, 길이가 달라서 없는 파
   expect(isRightFile(one, 60)).toBe(false);
   expect(isRightFile({ ...one, d: 10, from: 20, full: 100 }, 100)).toBe(true); // 다듬은 노래는 원래 길이와 견준다
 });
+
+test("이름표에 이미 다른 파일이 들어 있으면, 새 이름표를 받아 조각 모두에 적는다", () => {
+  const cut = splitSong([song("s1", 0, 10)], "s1", 4, "right");
+  expect(relinkSong(cut, "right", { name: "n", d: 10, file: "f2" }).map((i) => i.file)).toEqual(["f2", "f2"]);
+  expect(relinkSong([song("s1", 0, 10)], "s1", { name: "n", d: 10, file: "f2" })[0]).toMatchObject({ id: "s1", file: "f2" });
+  expect(relinkSong([song("s1", 0, 10)], "s1", { name: "n", d: 10, file: "s1" })[0].file).toBe(undefined); // 그대로면 적지 않는다
+});
