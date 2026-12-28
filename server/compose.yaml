@@ -18,5 +18,17 @@ services:
       interval: 3s
       retries: 30
 
+  app:
+    image: blocking-note:latest
+    build: ..
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: mysql+pymysql://blocking_note:${MYSQL_PASSWORD}@db:3306/blocking_note?charset=utf8mb4
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:

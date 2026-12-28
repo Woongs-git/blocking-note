@@ -26,12 +26,42 @@
 - 버튼에 마우스를 올리면 이름과 단축키가 나옴
 - 재생, 되돌리기(⌘Z), 막대, 대도구, 배역 지우기(Delete), 선택 취소(Esc), 재생과 멈춤(스페이스), 하나씩 넘기기(←, →), 고른 막대 옮기기(Shift+←, →), 시작 자리 옮기기(⌘나 Ctrl을 누른 채 점 끌기), 여러 막대 함께 잡기(Shift+끌기, 대본에서는 Shift+클릭, 떨어진 줄은 ⌘나 Ctrl+클릭), 음악을 "지금"에서 둘로 나누기(가위 버튼이나 S)
 - 화면 모드 세 가지: 흰 종이에 형광펜을 칠한 "대본", 붉은 막과 객석의 "극장", 까만 "다크". 무대 앞에는 객석이 보임
-- 자동 저장(지금 쓰는 브라우저 안에만 저장됩니다)
+- **구글 로그인과 자동 저장**: 브라우저에 먼저 저장하고 서버에 저절로 올려서, 다른 컴퓨터에서 이어서 고치기. 양쪽에서 따로 고치면 둘 다 남김 (음악 파일은 올리지 않습니다)
 - 공연을 파일로 **내보내고 불러오기**: 팀원에게 보내거나 따로 보관하기 (음악 소리는 들어 있지 않습니다)
 
 ## 실행 방법
 
-Node.js가 필요합니다. Node.js 24에서 확인했습니다.
+### 앱 쓰기
+
+Docker만 있으면 됩니다. `server/.env.example`을 `server/.env`로 복사해 비밀번호와 구글 client id를 적은 뒤 켭니다. 앱과 MySQL이 함께 켜집니다.
+
+```bash
+docker compose -f server/compose.yaml up -d --build
+```
+
+브라우저에서 http://localhost:8000 을 엽니다. 끄는 명령은 아래입니다. 공연은 볼륨 `blocking-note_db-data`에 남습니다. 이 볼륨을 지우면 서버의 공연이 모두 지워집니다.
+
+```bash
+docker compose -f server/compose.yaml down
+```
+
+VS Code에서는 `server/compose.yaml`을 오른쪽 클릭해 Compose Up과 Compose Down을 누르면 됩니다. 코드를 고쳤으면 이미지를 다시 만들어야 바뀐 것이 나옵니다(위의 `--build`).
+
+### 고치면서 바로 보기
+
+Node.js 24와 [uv](https://docs.astral.sh/uv/)가 필요합니다. MySQL만 켜고, 서버와 화면은 따로 켭니다. 서버가 같은 8000번을 쓰므로 Docker의 앱은 끕니다.
+
+```bash
+docker compose -f server/compose.yaml stop app
+```
+
+```bash
+docker compose -f server/compose.yaml up -d --wait db
+```
+
+```bash
+cd server && uv run --env-file .env uvicorn app.main:create_app --factory --reload --reload-dir app --port 8000
+```
 
 ```bash
 npm install
@@ -41,25 +71,21 @@ npm install
 npm run dev
 ```
 
-로그인이 필요해서 서버도 함께 켜야 합니다. Docker로 MySQL을 켜고, `server/.env.example`을 `server/.env`로 복사해 비밀번호를 바꾼 뒤 서버를 켭니다. [uv](https://docs.astral.sh/uv/)가 필요합니다.
+브라우저에서 http://localhost:5173 을 엽니다. 주소가 다르면 브라우저가 저장소를 따로 둡니다(`localhost`와 `127.0.0.1`, 5173과 8000). 같은 계정으로 로그인하면 공연은 서버에서 받아 오지만, 음악 파일은 다시 골라야 합니다.
 
-```bash
-docker compose -f server/compose.yaml up -d --wait
-```
-
-```bash
-cd server && uv run --env-file .env uvicorn app.main:create_app --factory --reload --reload-dir app --port 8000
-```
-
-브라우저에서 http://localhost:5173 을 엽니다. http://127.0.0.1:5173 도 같은 앱이지만 브라우저가 저장소를 따로 두므로, 기록이 사라진 것처럼 보이면 주소를 확인하세요. 테스트는 이렇게 돌립니다.
+테스트는 화면과 서버를 따로 돌립니다. 서버 테스트에는 MySQL이 켜져 있어야 합니다.
 
 ```bash
 npm test
 ```
 
+```bash
+cd server && uv run pytest
+```
+
 ## 만든 방법
 
-React, Vite, SVG, Vitest를 썼습니다. 대본 PDF는 pdf.js로 브라우저 안에서만 읽습니다. 끌기와 재생은 라이브러리 없이 브라우저 기본 기능(포인터 이벤트, `requestAnimationFrame`)으로 만들었습니다.
+화면은 React, Vite, SVG, Vitest, 서버는 FastAPI, MySQL, Docker를 썼습니다. 대본 PDF는 pdf.js로 브라우저 안에서만 읽습니다. 끌기와 재생은 라이브러리 없이 브라우저 기본 기능(포인터 이벤트, `requestAnimationFrame`)으로 만들었습니다.
 
 - **계산과 화면을 나눴습니다.** `src/model/`은 화면을 모르는 함수만 모아 테스트하기 쉽습니다.
 - **출발 자리를 저장하지 않습니다.** 앞 이동의 도착 자리에서 찾아내므로, 가운데 이동을 지우거나 순서를 바꿔도 길이 이어집니다.
@@ -67,7 +93,7 @@ React, Vite, SVG, Vitest를 썼습니다. 대본 PDF는 pdf.js로 브라우저 �
 
 | 위치 | 맡는 일 |
 |---|---|
-| `src/pages/` | 공연 목록, 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 단축키(`useShortcuts.js`) |
+| `src/pages/` | 로그인, 공연 목록, 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 서버와 주고받기(`useSync.js`), 지금 누구인지(`useUser.js`), 단축키(`useShortcuts.js`) |
 | `src/stage/` | 무대, 대도구, 말풍선, 자. 그린 길을 이동 막대로 바꾸기(`createDraw.js`), 대도구에 하는 일(`createPieceActions.js`) |
 | `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 막대 끌기(`useBarDrag.js`), 대사 칸, 재생(`usePlayback.js`, 시간을 세는 `startPlaying.js`) |
 | `src/script/` | 대본 칸, 대본 넣기, PDF 읽기 |
@@ -79,10 +105,12 @@ React, Vite, SVG, Vitest를 썼습니다. 대본 PDF는 pdf.js로 브라우저 �
 | `src/model/flow/` | 막대 `flow.js`, 지문과 음향 `notes.js`, 재생을 따라가기 `follow.js`, 칸의 크기 `panel.js` |
 | `src/model/music/` | 노래 막대 `songs.js`, 시간 `music.js`, 메트로놈 `metronome.js`, 파형 `wave.js` |
 | `src/model/script/` | 대본 나누기 `script.js`, PDF의 글자 `pdfText.js` |
-| `src/model/show/` | 공연 `show.js`, 저장 `storage.js`, 여러 탭 `shows.js`, 내보내기 `showFile.js`, 되돌리기 `history.js`, 보던 곳 `view.js` |
+| `src/model/show/` | 공연 `show.js`, 저장 `storage.js`, 여러 탭 `shows.js`, 내보내기 `showFile.js`, 서버와 맞추기 `sync.js`, 계정별 저장 `account.js`, 되돌리기 `history.js`, 보던 곳 `view.js` |
 | `src/model/common/` | 자판 `keys.js`, 설정 `settings.js`, 화면 모드 `theme.js` |
 | `src/model/tests/` | 계산 규칙의 테스트 |
 | `src/styles.css` | 색과 모양 |
+| `server/app/` | 서버. 로그인 `login.py`, 공연 저장 `shows.py`, 표 `db.py`, 설정 `settings.py`, 모두 모으기 `main.py` |
+| `Dockerfile`, `server/compose.yaml` | 앱의 이미지 만들기, 앱과 MySQL 함께 켜기 |
 | `docs/` | 설계 문서와 계획서 |
 
 ## 써 보고 바꾼 것
