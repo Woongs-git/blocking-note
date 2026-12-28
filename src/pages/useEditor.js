@@ -14,6 +14,15 @@ function loadView(show) {
   }
 }
 
+// 공연이 새 id로 옮겨 가도 보던 장과 때에서 이어서 본다
+export function copyView(fromId, toId) {
+  try {
+    sessionStorage.setItem(viewKey({ id: toId }), sessionStorage.getItem(viewKey({ id: fromId })) ?? "null");
+  } catch {
+    // 처음부터 보일 뿐이다
+  }
+}
+
 // 열어 둔 공연 하나를 갖고 있는 곳. 공연을 고치는 일은 모두 change() 하나를 지난다.
 export function useEditor(opened, onSave) {
   const [state, setState] = useState(() => ({ show: opened, ...loadView(opened), past: [] }));

@@ -3,9 +3,13 @@ import { flushSync } from "react-dom";
 import ButtonTip from "./common/ButtonTip.jsx";
 import ErrorBoundary from "./common/ErrorBoundary.jsx";
 import Home from "./pages/Home.jsx";
+import Login from "./pages/Login.jsx";
 import ShowPage from "./pages/ShowPage.jsx";
 import { createShow } from "./model/show/show.js";
+import { copyView } from "./pages/useEditor.js";
 import { useShows } from "./pages/useShows.js";
+import { useSync } from "./pages/useSync.js";
+import { useUser } from "./pages/useUser.js";
 
 const WARNINGS = {
   broken: "읽을 수 없는 기록을 목록에서 제외함. 원본은 따로 보관됨",
@@ -35,13 +39,46 @@ function useHash() {
 }
 
 export default function App() {
-  const { shows, versions, problem, unsavedTitles, closeProblem, save, remove, removed, restore, forgetRemoved } = useShows();
+  const { user, state, signedIn, askAgain, leave } = useUser();
+  if (state === "checking") return null;
+  return (
+    <>
+      {/* key가 바뀌면 처음부터 다시 연다. 다른 계정에 앞 사람의 화면이 남지 않게 */}
+      {user ? <Shows key={user.id} user={user} onExpired={askAgain} onLogout={leave} /> : <Login onSignedIn={signedIn} />}
+      <ButtonTip />
+    </>
+  );
+}
+
+const LAST_SEND = 3_000; // 밀리초. 로그아웃하기 전에 못 보낸 것을 보내며 기다리는 시간
+
+function Shows({ user, onExpired, onLogout }) {
+  const { key, book, reload, shows, versions, problem, unsavedTitles, closeProblem, save, remove, removed, restore, forgetRemoved } = useShows(user.id);
   const openId = useHash();
+  const { sendNow, notices, listState } = useSync({
+    userId: user.id, key, book, shows, openId, reload,
+    beforeReplace: (id) => id === openId && finishTyping(), // 열어 둔 공연을 새로 열면 적던 글이 사라진다
+    onCopied: (id, copyId) => { // 고치던 것을 계속 고치게 새 공연으로 옮겨 간다
+      if (id !== openId) return;
+      copyView(id, copyId);
+      location.replace(`#${copyId}`);
+    },
+    onExpired: () => {
+      finishTyping(); // 로그인 화면으로 바뀌면 적던 글이 사라진다
+      return onExpired();
+    },
+  });
   const show = shows.find((s) => s.id === openId); // 없는 주소면 undefined → 목록을 보여 준다
 
   useEffect(() => {
     document.title = show ? show.title : "블로킹 노트";
+    return () => { document.title = "블로킹 노트"; };
   }, [show?.title]);
+
+  async function logout() {
+    await Promise.race([sendNow().catch(() => {}), new Promise((resolve) => setTimeout(resolve, LAST_SEND))]);
+    await onLogout();
+  }
 
   function create(info) {
     const id = crypto.randomUUID();
@@ -68,6 +105,10 @@ export default function App() {
         </ErrorBoundary>
       ) : (
         <Home
+          user={user}
+          onLogout={logout}
+          notices={notices}
+          listState={listState}
           shows={shows}
           removed={removed}
           onCreate={create}
@@ -78,7 +119,6 @@ export default function App() {
           onRestore={restore}
         />
       )}
-      <ButtonTip />
     </>
   );
 }

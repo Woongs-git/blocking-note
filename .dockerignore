@@ -1,0 +1,13 @@
+# 모두 빼고, 아래에 적은 것만 상자에 담을 수 있다. 비밀번호가 든 server/.env가 들어가지 않게
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!public
+!src
+!server/pyproject.toml
+!server/uv.lock
+!server/app
+**/__pycache__
+**/.DS_Store

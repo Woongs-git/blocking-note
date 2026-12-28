@@ -15,6 +15,18 @@ const isSafe = ({ people, groups, acts }) =>
   people.every(({ mark = "" }) => typeof mark === "string") &&
   acts.flatMap((act) => act.items).every((i) => i.t <= LONGEST && i.d <= LONGEST && (i.groupId !== undefined || i.memberIds === undefined));
 
+const update = (show) => fillSongs(fillKinds(show)); // 옛 모양이면 지금 모양으로 바꾼다
+
+// 서버에서 받은 공연을 열어도 되는지
+export const canReceive = (show, id) => isReadable(show) && show.id === id && isSafe(update(show));
+
+// 같은 제목이 이미 있으면 뒤에 번호를 붙인다
+export function freeTitle(title, titles) {
+  let name = title;
+  for (let n = 2; titles.includes(name); n += 1) name = `${title} (${n})`;
+  return name;
+}
+
 // 파일의 글을 새 공연으로 읽는다. 늘 새 id를 주어서 원래 있던 공연을 덮지 않는다. titles: 이미 있는 제목들. 공연 파일이 아니면 null
 export function readShowFile(text, id, titles) {
   let file;
@@ -24,12 +36,9 @@ export function readShowFile(text, id, titles) {
     return null;
   }
   if (file?.app !== APP || file.version !== VERSION || !isReadable(file.show)) return null;
-  const show = fillSongs(fillKinds(file.show)); // 옛 모양이면 지금 모양으로 바꾼 다음에 확인한다
+  const show = update(file.show);
   if (!isSafe(show)) return null;
-  const { title } = show;
-  let name = title;
-  for (let n = 2; titles.includes(name); n += 1) name = `${title} (${n})`;
-  return { ...show, id, title: name };
+  return { ...show, id, title: freeTitle(show.title, titles) };
 }
 
 // 윈도우와 맥에서 파일 이름에 못 쓰는 글자는 뺀다

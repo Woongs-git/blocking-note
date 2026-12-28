@@ -10,6 +10,13 @@ import { songsOf } from "../model/music/songs.js";
 
 const BIGGEST = 20_000_000; // 바이트. 공연 파일은 커도 몇 MB라서, 음악이나 영상을 잘못 골랐을 때 읽지 않는다
 
+// 공연이 하나도 없을 때. 다른 컴퓨터에서 만든 공연이 아직 안 왔을 수 있다
+const EMPTY = {
+  loading: "공연 불러오는 중",
+  failed: "공연을 불러오지 못함. 저절로 다시 시도함",
+  ready: "공연 없음. ‘+ 새 공연’으로 추가",
+};
+
 // 공연을 파일로 내려받는다
 function download(show) {
   const url = URL.createObjectURL(new Blob([showFileText(show)], { type: "application/json" }));
@@ -26,7 +33,7 @@ const editedAt = (time) => new Date(time).toLocaleDateString("ko-KR", { month: "
 const detailOf = ({ stage, staff, updatedAt }) =>
   [...staff.map((s) => `${s.role} ${s.name}`.trim()), `무대 ${stage.width}×${stage.depth}m`, `${editedAt(updatedAt)}에 고침`].join("\n");
 
-export default function Home({ shows, removed, onCreate, onImport, onOpen, onRename, onRemove, onRestore }) {
+export default function Home({ user, onLogout, notices, listState, shows, removed, onCreate, onImport, onOpen, onRename, onRemove, onRestore }) {
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState(null); // 지울지 묻는 중인 공연
   const [renamingId, setRenamingId] = useState(null);
@@ -48,7 +55,12 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
   return (
     <main className="home">
       <section className="home-side">
-        <header><img className="logo" src="/icon.svg" alt="" /><ThemeButton /></header>
+        <header>
+          <img className="logo" src="/icon.svg" alt="" />
+          <span className="account" title={user.name}>{user.name}</span>
+          <button className="quiet logout" onClick={() => onLogout().catch(() => setMessage("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
+          <ThemeButton />
+        </header>
         <h1>블로킹 노트</h1>
         <p className="about">배우가 언제, 어디로 걷는지<br />무대 위에 그려 두세요</p>
         <div className="starts">
@@ -60,11 +72,12 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
         </div>
 
         <div className="home-notice" aria-live="polite">
+          {notices.map((notice) => <p key={notice}>{notice}</p>)}
           {message && <p>{message}</p>}
           {removed.map((show) => (
             <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
           ))}
-          {removed.length === 0 && shows.length === 0 && <p>공연 없음. ‘+ 새 공연’으로 추가</p>}
+          {removed.length === 0 && shows.length === 0 && <p>{EMPTY[listState]}</p>}
         </div>
 
         {shows.length > 0 && <h2>내 공연</h2>}

@@ -41,6 +41,16 @@ npm install
 npm run dev
 ```
 
+로그인이 필요해서 서버도 함께 켜야 합니다. Docker로 MySQL을 켜고, `server/.env.example`을 `server/.env`로 복사해 비밀번호를 바꾼 뒤 서버를 켭니다. [uv](https://docs.astral.sh/uv/)가 필요합니다.
+
+```bash
+docker compose -f server/compose.yaml up -d --wait
+```
+
+```bash
+cd server && uv run --env-file .env uvicorn app.main:create_app --factory --reload --reload-dir app --port 8000
+```
+
 브라우저에서 http://localhost:5173 을 엽니다. http://127.0.0.1:5173 도 같은 앱이지만 브라우저가 저장소를 따로 두므로, 기록이 사라진 것처럼 보이면 주소를 확인하세요. 테스트는 이렇게 돌립니다.
 
 ```bash

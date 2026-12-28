@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith } from "./fixtures.js";
-import { fileNameOf, readShowFile, showFileText } from "../show/showFile.js";
+import { canReceive, fileNameOf, readShowFile, showFileText } from "../show/showFile.js";
 
 const show = showWith(
   [
@@ -48,4 +48,12 @@ test("옛 모양의 음악(act.music)도 바꾼 다음의 길이로 확인한다
   const old = (length) => { const copy = structuredClone(show); copy.acts[0].items = []; copy.acts[0].music = { id: "m1", name: "노래", length }; return readShowFile(showFileText(copy), "new", []); };
   expect(old(100).acts[0].items[0]).toMatchObject({ type: "song", name: "노래" });
   expect(old(1e13)).toBe(null);
+});
+
+test("서버에서 받은 공연도 읽을 수 있고 안전한 것만 받는다", () => {
+  expect(canReceive(show, show.id)).toBe(true);
+  expect(canReceive(show, "다른 id")).toBe(false);
+  expect(canReceive({ ...show, acts: "새 버전의 모양" }, show.id)).toBe(false);
+  expect(canReceive({ ...show, people: show.people.map((p) => ({ ...p, color: "url(https://example.com)" })) }, show.id)).toBe(false);
+  expect(canReceive(null, show.id)).toBe(false);
 });
