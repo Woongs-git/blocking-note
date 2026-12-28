@@ -1,6 +1,7 @@
 import { useState } from "react";
 import HomeStage from "./HomeStage.jsx";
 import ShowInfo from "./ShowInfo.jsx";
+import ConfirmDialog from "../common/ConfirmDialog.jsx";
 import IconButton from "../common/IconButton.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
@@ -27,6 +28,7 @@ const detailOf = ({ stage, staff, updatedAt }) =>
 
 export default function Home({ shows, removed, onCreate, onImport, onOpen, onRename, onRemove, onRestore }) {
   const [creating, setCreating] = useState(false);
+  const [removing, setRemoving] = useState(null); // 지울지 묻는 중인 공연
   const [renamingId, setRenamingId] = useState(null);
   const [message, setMessage] = useState("");
   const latestFirst = [...shows].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -80,7 +82,7 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
               <div className="tools">
                 <IconButton shape="pencil" name={`${show.title} 이름 바꾸기`} onClick={() => setRenamingId(show.id)} />
                 <IconButton shape="download" name={`${show.title} 내보내기`} hint="파일로 저장, 음악 소리 제외" onClick={() => { download(show); setMessage(`‘${show.title}’ 공연을 파일로 내보냄. 음악 소리 제외`); }} />
-                <IconButton shape="trash" name={`${show.title} 삭제`} onClick={() => onRemove(show)} />
+                <IconButton shape="trash" name={`${show.title} 삭제`} onClick={() => setRemoving(show)} />
               </div>
             </li>
           ))}
@@ -89,6 +91,11 @@ export default function Home({ shows, removed, onCreate, onImport, onOpen, onRen
       <HomeStage />
 
       {creating && <ShowInfo show={null} onSave={onCreate} onClose={() => setCreating(false)} />}
+      {removing && (
+        <ConfirmDialog title={`‘${removing.title}’ 삭제`} button="삭제" onConfirm={() => onRemove(removing)} onClose={() => setRemoving(null)}>
+          배역 {removing.people.length}명과 {removing.acts.length}개 장의 대사, 동선이 모두 삭제됨. 새로고침하면 되살릴 수 없음
+        </ConfirmDialog>
+      )}
     </main>
   );
 }
