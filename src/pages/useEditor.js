@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { applyChange, undoChange } from "../model/history.js";
 import { totalOf } from "../model/flow.js";
 import { groupOf } from "../model/show.js";
-import { readView } from "../model/view.js";
+import { nowIn, readView } from "../model/view.js";
 
 // 보던 곳은 공연의 내용이 아니라서 따로 둔다. sessionStorage는 새로고침해도 남고, 탭을 닫으면 사라진다
 const viewKey = (show) => `blocking-note-view-${show.id}`;
@@ -80,7 +80,11 @@ export function useEditor(opened, onSave) {
     selected, joined, select, group: groupOf(show, selected, groupId),
     picked, setPicked, pickedItem, pickedPiece, pickedSong, pickedItems,
     message, say,
-    change: (fn, key) => setState((s) => applyChange(s, { ...s, ...fn(s) }, key)), // fn: ({ show, actIndex, now }) => 바뀐 것만
+    // fn: ({ show, actIndex, now }) => 바뀐 것만
+    change: (fn, key) => setState((s) => {
+      const next = { ...s, ...fn(s) };
+      return applyChange(s, { ...next, now: nowIn(next.show, next.actIndex, next.now) }, key);
+    }),
     undo, canUndo: state.past.length > 0,
   };
 }

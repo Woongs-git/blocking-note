@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../common/Modal.jsx";
 import { timeAtSecond } from "../model/music.js";
+import { fileOf } from "../model/songs.js";
 import { musicLength, saveMusic } from "./musicStore.js";
 
-// 노래를 넣는 창. song이 있으면 파일이 없어진 그 노래의 파일을 다시 고른다. 파일은 이 브라우저에만 저장된다
+// 노래를 넣는 창. song이 있으면 파일이 없어진 그 노래의 파일을 다시 고른다. fits(길이): 그 노래에 맞는 파일인지
+// 파일은 이 브라우저에만 저장된다
 // hasLines: 넣을 자리 뒤에 대사나 지문이 있는지
-export default function MusicDialog({ song, hasLines, onChoose, onClose }) {
+export default function MusicDialog({ song, fits, hasLines, onChoose, onClose }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [push, setPush] = useState(true); // 뒤의 대사를 노래가 끝난 뒤로 보낼지
@@ -27,12 +29,17 @@ export default function MusicDialog({ song, hasLines, onChoose, onClose }) {
     try {
       const length = await musicLength(file);
       problem = "음악 저장 실패. 컴퓨터의 빈 공간 확인 필요";
-      const id = crypto.randomUUID();
       if (!open.current) return;
+      const d = timeAtSecond(length);
+      if (song && !fits(d)) {
+        setMessage("원래 음악보다 짧은 파일. 같은 음악의 파일 선택");
+        return setBusy(false);
+      }
+      const id = song ? fileOf(song) : crypto.randomUUID(); // 다시 고르면 같은 이름표로 넣는다. 다른 컴퓨터의 같은 파일과 끊어지지 않게
       await saveMusic(id, file);
       if (!open.current) return;
       const name = file.name.normalize("NFC").replace(/\.[^.]+$/, ""); // 맥의 한글 파일 이름은 자음과 모음이 나뉘어 있다
-      onChoose({ id, type: "song", name, t: 0, d: timeAtSecond(length) }, hasLines && push);
+      onChoose({ id, type: "song", name, t: 0, d }, hasLines && push);
       onClose();
     } catch {
       if (!open.current) return;

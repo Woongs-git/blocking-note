@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { isCommand, isTextField } from "../model/keys.js";
+import { hasOwnUndo, isCommand, isTextField } from "../model/keys.js";
 
 // 공연 화면의 단축키. off면(묻는 창이 떠 있으면) 받지 않는다. can...은 지금 그 일을 할 수 있는지
 export function useShortcuts({ off, canCancel, canNudgeStarts, canNudgeItem, onUndo, onCancel, onNudgeStarts, onNudgeItem, onDelete, onSplit, onStep, onPlay }) {
@@ -30,7 +30,7 @@ export function useShortcuts({ off, canCancel, canNudgeStarts, canNudgeItem, onU
       // 한글 입력 상태에서는 e.key가 "ㅋ"일 수 있어서 자판의 위치(code)로 확인한다
       const isUndo = isCommand(e) && !e.shiftKey && !e.altKey && e.code === "KeyZ";
       if (isUndo) {
-        if (field?.value) return; // 글을 쓰는 중이면 글자를 되돌리게 브라우저에 맡긴다
+        if (field && hasOwnUndo(field)) return; // 글을 쓰는 중이면 글자를 되돌리게 브라우저에 맡긴다
         e.preventDefault();
         onUndo();
       } else if (e.key === "Escape" && !field?.value && !e.isComposing && canCancel) {
@@ -53,7 +53,7 @@ export function useShortcuts({ off, canCancel, canNudgeStarts, canNudgeItem, onU
         onStep(arrow[0]);
       } else if (!field && e.code === "Space" && !e.target.closest?.("button, input, select")) {
         e.preventDefault();
-        onPlay();
+        if (!e.repeat) onPlay(); // 꾹 눌러도 한 번만
       }
     }
     window.addEventListener("keydown", onKeyDown);

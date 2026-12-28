@@ -10,9 +10,7 @@ const write = (storage, shows) => storage.setItem(KEY, JSON.stringify({ version:
 export function loadShows(storage, now) {
   let good = [];
   try {
-    const text = storage.getItem(KEY);
-    if (text === null) return { shows: [], problem: null };
-    const { shows, broken } = parse(text);
+    const { shows, broken } = parse(storage.getItem(KEY));
     good = shows;
     if (broken === null) return { shows, problem: null };
     storage.setItem(`${KEY}-broken-${now}`, broken); // 못 읽는 것을 다른 이름으로 남긴 다음에만 목록에서 뺀다
@@ -23,42 +21,67 @@ export function loadShows(storage, now) {
   }
 }
 
+// 다른 탭이 저장했을 때 읽기만 한다. 저장소를 고치지 않는다. unread: 이 앱이 못 읽는 공연의 id
+// ok가 거짓이면 목록 전체를 읽지 못한 것이라서, 이 탭의 목록과 합치면 안 된다
+export function peekShows(storage) {
+  try {
+    const { shows, unread, broken } = parse(storage.getItem(KEY));
+    return { shows, unread: unread.map((s) => s?.id), ok: broken === null || unread.length > 0 };
+  } catch {
+    return { shows: [], unread: [], ok: false };
+  }
+}
+
 // 다른 탭이 그사이 저장했을 수 있다. 그래서 저장소를 다시 읽고 이 공연만 바꾼다.
 export function saveShow(storage, show, now) {
   const saved = { ...show, updatedAt: now };
   if (!isReadable(saved)) return false; // 다시 읽지 못할 모양은 저장하지 않는다
-  return updateList(storage, now, (shows) =>
+  return updateList(storage, now, show.id, (shows) =>
     shows.some((s) => s.id === show.id) ? shows.map((s) => (s.id === show.id ? saved : s)) : [...shows, saved],
   );
 }
 
 export function removeShow(storage, id) {
-  return updateList(storage, Date.now(), (shows) => shows.filter((s) => s.id !== id));
+  return updateList(storage, Date.now(), id, (shows) => shows.filter((s) => s.id !== id));
 }
 
-function updateList(storage, now, change) {
-  const { shows, problem } = loadShows(storage, now);
-  if (problem === "unavailable") return false;
+// 저장하지 못한 공연들(ids)을 다시 저장한다. 또 못 한 것의 id를 돌려준다
+// 다른 탭이 그사이 더 새로 저장한 공연은 묻지 않고 덮지 않는다. shows에 없는 것(지우다 만 공연)도 그대로 둔다
+export function saveAgain(storage, shows, ids) {
+  const stored = peekShows(storage).shows;
+  return ids.filter((id) => {
+    const show = shows.find((s) => s.id === id);
+    const newer = stored.some((s) => s.id === id && s.updatedAt > show?.updatedAt);
+    return !show || newer || !saveShow(storage, show, show.updatedAt);
+  });
+}
+
+// 못 읽는 공연(unread)은 더 새로운 앱이 저장한 것일 수 있어서, 그대로 다시 적고 덮지도 않는다
+function updateList(storage, now, id, change) {
   try {
-    write(storage, change(shows));
+    const { shows, unread, broken, newer } = parse(storage.getItem(KEY));
+    if (newer || unread.some((s) => s?.id === id)) return false;
+    if (broken !== null && unread.length === 0) storage.setItem(`${KEY}-broken-${now}`, broken); // 통째로 망가졌으면 따로 남긴다
+    write(storage, [...change(shows), ...unread]);
     return true;
   } catch {
-    return false; // 저장소가 가득 찼다
+    return false; // 저장소를 쓸 수 없거나 가득 찼다
   }
 }
 
-// 읽을 수 있는 공연만 shows에 담는다. broken은 따로 남길 글. 모두 읽었으면 null
+// 읽을 수 있는 공연만 shows에, 나머지는 unread에 담는다. broken은 따로 남길 글. 모두 읽었으면 null
+// newer: 이 앱보다 새로운 앱이 저장했는지
 function parse(text) {
-  let list;
+  if (text === null) return { shows: [], unread: [], broken: null };
+  let file;
   try {
-    const { version, shows } = JSON.parse(text);
-    if (version !== 2 || !Array.isArray(shows)) return { shows: [], broken: text };
-    list = shows;
+    file = JSON.parse(text);
   } catch {
-    return { shows: [], broken: text };
+    file = null;
   }
-  const bad = list.filter((show) => !isReadable(show));
-  return { shows: list.filter(isReadable), broken: bad.length > 0 ? JSON.stringify({ version: 2, shows: bad }) : null };
+  if (file?.version !== 2 || !Array.isArray(file.shows)) return { shows: [], unread: [], broken: text, newer: file?.version > 2 };
+  const unread = file.shows.filter((show) => !isReadable(show));
+  return { shows: file.shows.filter(isReadable), unread, broken: unread.length > 0 ? JSON.stringify({ version: 2, shows: unread }) : null };
 }
 
 // 칸이 아예 없으면 isShow가 오류를 낸다. 그것도 못 읽는 공연이다

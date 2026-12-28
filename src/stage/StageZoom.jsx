@@ -1,3 +1,4 @@
+import { KEYS } from "../common/keys.js";
 import IconButton from "../common/IconButton.jsx";
 import { GRID_SIZES } from "../model/stage.js";
 
@@ -21,7 +22,7 @@ export function ViewTools({ grid, gridSize, onToggleGrid, onGridSize, backstage,
         </select>
       )}
       <IconButton shape="backstage" name={backstage ? "백스테이지 숨기기" : "백스테이지 보기"} text="백스테이지" className={backstage ? "on" : undefined} onClick={onToggleBackstage} />
-      <IconButton shape="magnify" name="끌어서 확대" hint="두 손가락 벌리기, ⌘(Ctrl)+휠" text="확대" aria-pressed={tool === "aim"} disabled={zoom >= 5 && tool !== "aim"} onClick={() => onTool("aim")} />
+      <IconButton shape="magnify" name="끌어서 확대" hint={`두 손가락 벌리기, ${KEYS.command}+휠`} text="확대" aria-pressed={tool === "aim"} disabled={zoom >= 5 && tool !== "aim"} onClick={() => onTool("aim")} />
       {zoom > 1 && (
         <>
           <IconButton shape="hand" name="끌어서 무대 옮기기" hint="두 손가락으로 밀기, 휠 누른 채 끌기" text="옮기기" aria-pressed={tool === "hand"} onClick={() => onTool("hand")} />

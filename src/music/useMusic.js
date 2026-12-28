@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { endOf } from "../model/flow.js";
 import { secondsAt, timeAtSecond } from "../model/music.js";
-import { fileOf, fileSecond, songAt } from "../model/songs.js";
-import { readMusic, readWave } from "./musicStore.js";
+import { fileOf, fileSecond, isRightFile, songAt } from "../model/songs.js";
+import { musicLength, readMusic, readWave } from "./musicStore.js";
 
 // 지금 장의 노래들을 틀고 멈추는 곳. songs: 노래 막대들
-// sounds[노래 id] = { status: "loading" | "ready" | "missing"(파일이 없음), wave: 파형(읽는 중이거나 못 읽었으면 없다) }
+// sounds[노래 id] = { status: "loading" | "ready" | "missing"(파일이 없거나 다른 파일), wave: 파형(읽는 중이거나 못 읽었으면 없다) }
 // muted면 소리만 끈다. 노래는 속으로 계속 흘러서, 움직임의 빠르기가 그대로고 다시 켜면 그 자리의 소리가 난다
 export function useMusic(songs, muted) {
   const [sounds, setSounds] = useState({});
@@ -29,6 +29,7 @@ export function useMusic(songs, muted) {
       player.url = URL.createObjectURL(file);
       player.audio.src = player.url;
       note({ status: "ready" });
+      musicLength(file).then((seconds) => { player.seconds = seconds; note({ seconds }); }, () => {}); // 길이를 못 재면 맞는 파일로 본다
       readWave(file).then((wave) => note({ wave }), () => {}); // 재생은 파형을 기다리지 않는다
     });
   }
@@ -38,6 +39,15 @@ export function useMusic(songs, muted) {
     players.current.delete(id);
     audio.pause();
     if (url) URL.revokeObjectURL(url);
+  }
+
+  // 없어진 파일을 다시 골랐다. 그 파일을 쓰는 노래들을 새로 읽는다
+  function reload(file) {
+    const again = [...players.current].filter(([, player]) => player.file === file).map(([id]) => ({ id, file }));
+    for (const song of again) {
+      unload(song.id);
+      load(song);
+    }
   }
 
   // 노래가 들어오거나 나갈 때만. 막대를 옮기기만 하면 다시 읽지 않는다
@@ -59,6 +69,9 @@ export function useMusic(songs, muted) {
     current.current = null;
   }
 
+  const isWrong = (song, seconds) => seconds !== undefined && !isRightFile(song, seconds);
+  const shown = Object.fromEntries(songs.filter((s) => sounds[s.id]).map((s) => [s.id, isWrong(s, sounds[s.id].seconds) ? { status: "missing" } : sounds[s.id]]));
+
   // 막대의 때(t)에 나올 노래를 그 자리부터 튼다. 소리가 나기 시작하면 끝난다. 그때 노래가 없으면 아무것도 틀지 않는다
   async function play(t, rate) {
     stop();
@@ -67,7 +80,7 @@ export function useMusic(songs, muted) {
     const player = song && players.current.get(song.id);
     if (!player) return;
     await player.loaded;
-    if (mine !== turn.current || !player.url || secondsAt(endOf(song) - t) <= 0.05) return;
+    if (mine !== turn.current || !player.url || isWrong(song, player.seconds) || secondsAt(endOf(song) - t) <= 0.05) return;
     current.current = song.id;
     player.audio.currentTime = Math.max(0, fileSecond(song, t));
     player.audio.playbackRate = rate; // 빠르기만 바뀌고 음 높이는 그대로다
@@ -81,5 +94,5 @@ export function useMusic(songs, muted) {
     return audio && song && !audio.paused && !audio.ended && !audio.seeking ? song.t + timeAtSecond(audio.currentTime - fileSecond(song, song.t)) : null;
   }
 
-  return { sounds, play, stop, heard };
+  return { sounds: shown, play, stop, heard, reload };
 }

@@ -444,7 +444,7 @@ export default function Flow({
             {!playing && !drag && !naming && songNow && sounds[songNow.id]?.status !== "missing" && now < endOf(songNow) - 0.001 && (
               <div className="song-tools" style={{ left: Math.max(now * unit + 5, songNow.t * unit + 40) }} onPointerDown={(e) => e.stopPropagation()}>
                 <IconButton shape="tag" name={markAt(songNow, now) ? "이름표 수정" : "여기에 이름표 붙이기"} hint="전주, 1절, 후렴" onClick={() => setNaming({ song: songNow, t: now, name: markAt(songNow, now)?.name ?? "" })} />
-                {canSplit(songNow, now) && <IconButton shape="cut" name="여기서 음악을 둘로 나누기" hint="S" onClick={onSplitSong} />}
+                {canSplit(songNow, now) && <IconButton shape="cut" name="여기서 음악을 둘로 나누기" keys="S" onClick={onSplitSong} />}
               </div>
             )}
             {naming && (

@@ -70,19 +70,26 @@ function joinWords(words) {
 // 끊긴 줄과 다음 줄 사이. 다음 줄이 이름이나 괄호로 시작하면 잇지 않는다
 const CUT_LINE = new RegExp(`${CUT}\\n(?=[\\p{L}\\d])(?![^\\n]*[:：\\t])`, "gu");
 
+const HEADING = /^[-–—\s]*(제\s*)?\d+\s*[막장](?=[\s\-–—.:]|$)/; // "제2막", "3장. 거실"
+
+// 글자가 없는 쪽의 번호. first는 첫 쪽의 번호. 그림(스캔)이라서 읽지 못한 쪽일 수 있다
+export const emptyPages = (pages, first) => pages.flatMap((page, i) => (page.some(Boolean) ? [] : [first + i]));
+
 // 쪽들을 잇는다. 쪽마다 맨 위나 맨 아래에 되풀이되는 글(제목, 쪽 번호)은 뺀다. 숫자만 다른 것도 같은 글로 본다
-// 이름만 따로 적은 대본에서는 배역 이름도 되풀이된다. 아는 이름(names)이거나 쪽 가운데에도 나오는 줄은 남긴다
+// 장 제목("1장")은 앞 쪽과 다르면 남긴다. 이름만 따로 적은 대본에서는 배역 이름도 되풀이된다. 아는 이름(names)이거나 쪽 가운데에도 나오는 줄은 남긴다
 export function joinPages(pages, names = []) {
   const tight = (line) => line.replace(/\s/g, "");
   const spoken = new Set([...names, ...pages.flatMap((page) => page.slice(1, -1))].map(tight));
   const plain = (line) => (line ?? "").replace(/\d+/g, "#");
   const repeats = (at) => {
     const lines = pages.map((page) => plain(page.at(at)));
-    return (line) => pages.length >= 2 && line && !/[:：]/.test(line) && !spoken.has(tight(line)) && lines.filter((l) => l === plain(line)).length > pages.length / 2;
+    const heading = (line) => line?.match(HEADING)?.[0];
+    const isNew = (line, n) => heading(line) !== undefined && heading(line) !== heading(pages[n - 1]?.at(at));
+    return (line, n) => !isNew(line, n) && pages.length >= 2 && line && !/[:：]/.test(line) && !spoken.has(tight(line)) && lines.filter((l) => l === plain(line)).length > pages.length / 2;
   };
   const [isHeader, isFooter] = [repeats(0), repeats(-1)];
   const text = pages
-    .map((page) => page.filter((line, i) => !(i === 0 && isHeader(line)) && !(i === page.length - 1 && isFooter(line))))
+    .map((page, n) => page.filter((line, i) => !(i === 0 && isHeader(line, n)) && !(i === page.length - 1 && isFooter(line, n))))
     .map((page) => page.slice(page.findIndex(Boolean), page.findLastIndex(Boolean) + 1)) // 위아래에 남은 빈 줄
     .flat()
     .join("\n");

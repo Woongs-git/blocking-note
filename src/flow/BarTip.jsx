@@ -9,7 +9,9 @@ export default function BarTip({ name, color, text, isLine, spot }) {
       <ul>
         <li>끌기: 이동{isLine && " (위아래: 다른 줄로)"}</li>
         <li>오른쪽 끝 끌기: 길이 조절</li>
-        <li>Shift+끌기: 여러 개 선택</li>
+        <li><kbd>Shift</kbd>+끌기: 여러 개 선택</li>
+        <li>선택 후 <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd>: 조금씩 이동</li>
+        <li>선택 후 <kbd>Delete</kbd>: 삭제</li>
       </ul>
     </div>
   );

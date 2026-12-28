@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith } from "./fixtures.js";
-import { loadShows, removeShow, saveShow } from "../storage.js";
+import { loadShows, peekShows, removeShow, saveAgain, saveShow } from "../storage.js";
 
 // 브라우저 저장소 흉내. 테스트는 진짜 저장소를 건드리지 않는다
 function memory(values = {}) {
@@ -80,4 +80,42 @@ test("저장소를 쓸 수 없으면 알린다", () => {
   expect(loadShows(blocked, 9)).toEqual({ shows: [], problem: "unavailable" });
   expect(saveShow(blocked, showWith([]), 1)).toBe(false);
   expect(removeShow(blocked, "s1")).toBe(false);
+});
+
+test("다른 공연을 저장하거나 지울 때, 못 읽는 공연은 건드리지 않고 그대로 둔다", () => {
+  const later = { ...showWith([]), id: "later", acts: "새 버전의 모양" };
+  const s = memory({ "blocking-note-shows": JSON.stringify({ version: 2, shows: [later, { ...showWith([]), id: "one" }] }) });
+  const stored = () => JSON.parse(s.getItem("blocking-note-shows")).shows;
+  expect(saveShow(s, { ...showWith([]), id: "one", title: "고침" }, 3)).toBe(true);
+  expect(stored().find((x) => x.id === "later")).toEqual(later);
+  expect(saveShow(s, { ...showWith([]), id: "later" }, 4)).toBe(false); // 더 새로운 것을 옛 모양으로 덮지 않는다
+  expect(removeShow(s, "one")).toBe(true);
+  expect(stored()).toEqual([later]);
+});
+
+test("더 새로운 앱이 저장한 목록에는 저장하지 않는다", () => {
+  const text = '{"version":3,"shows":[]}';
+  const s = memory({ "blocking-note-shows": text });
+  expect(saveShow(s, showWith([]), 1)).toBe(false);
+  expect(s.getItem("blocking-note-shows")).toBe(text);
+});
+
+test("다른 탭의 저장을 살펴볼 때는 저장소를 고치지 않는다", () => {
+  const text = JSON.stringify({ version: 2, shows: [{ id: "bad" }] });
+  const s = memory({ "blocking-note-shows": text });
+  expect(peekShows(s)).toEqual({ shows: [], unread: ["bad"], ok: true }); // 못 읽는 공연이 있어도 나머지는 합친다
+  expect(s.getItem("blocking-note-shows")).toBe(text);
+  expect(peekShows(memory({ "blocking-note-shows": '{"version":3,"shows":[]}' })).ok).toBe(false);
+  expect(peekShows(blocked).ok).toBe(false);
+});
+
+test("저장하지 못한 것을 다시 저장하고, 또 못 한 것만 알려 준다", () => {
+  const s = memory();
+  saveShow(s, { ...showWith([]), id: "newer", title: "다른 탭에서 고침" }, 9);
+  const edited = { ...showWith([], { title: "고침" }), id: "one", updatedAt: 7 };
+  const wrong = { ...showWith([], { acts: [] }), id: "wrong" };
+  const older = { ...showWith([]), id: "newer", updatedAt: 5 };
+  expect(saveAgain(s, [edited, wrong, older], ["one", "wrong", "newer", "gone"])).toEqual(["wrong", "newer", "gone"]);
+  expect(loadShows(s, 9).shows.map((x) => [x.id, x.title])).toEqual([["newer", "다른 탭에서 고침"], ["one", "고침"]]); // 더 새로운 것은 덮지 않는다
+  expect(saveAgain(blocked, [edited], ["one"])).toEqual(["one"]);
 });

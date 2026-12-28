@@ -37,7 +37,7 @@ import { usePlayback } from "../flow/usePlayback.js";
 import { createDraw } from "../stage/createDraw.js";
 import { createSongActions } from "../music/createSongActions.js";
 import { useEditor } from "./useEditor.js";
-import { keyNames } from "../model/keys.js";
+import { KEYS } from "../common/keys.js";
 import { useSwitch } from "../common/useSwitch.js";
 import { useShortcuts } from "./useShortcuts.js";
 import { useMetronome } from "../music/useMetronome.js";
@@ -59,7 +59,7 @@ const DRAW_GUIDE = {
   free: "끌기: 자유롭게 그리기 / 누르기: 꼭짓점 추가 (처음 점을 다시 누르면 완성)",
 };
 
-const KEYS = keyNames(navigator.userAgent);
+const MANY_ROWS = `Shift, ${KEYS.command}+클릭: 여러 줄 선택`;
 const PLACE_GUIDE = `${KEYS.command}+끌기: 시작 자리 이동`;
 
 const countOf = (items, type) => items.filter((i) => i.type === type).length;
@@ -268,7 +268,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     if (ids.length === 1) return pickItem(act.items.find((i) => i.id === ids[0]));
     setPicked(ids.length > 0 ? { kind: "items", ids } : null);
     select([]);
-    say(ids.length > 0 ? `막대 ${ids.length}개 선택됨. 끌기: 함께 이동 / Delete: 삭제` : "");
+    say(ids.length > 0 ? `막대 ${ids.length}개 선택됨. 끌기, Shift+←, →: 함께 이동 / Delete: 삭제` : "");
   }
 
   // ── 동선 ──
@@ -294,6 +294,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const pieceIds = Object.keys(positions).filter(pieceOf);
     const people = Object.keys(positions).filter((id) => !pieceIds.includes(id));
     const placeAll = (s, i) => pieceIds.reduce((moved, id) => updateSetPiece(moved, i, id, { x: positions[id].x, y: positions[id].y }), setStarts(s, i, Object.fromEntries(people.map((id) => [id, positions[id]]))));
+    pause(); // 재생 중이면 바뀐 자리가 보이지 않는다
     change((s) => ({ show: placeAll(s.show, s.actIndex), now: 0 }), key);
     setPicked(null);
     select(people, group?.id, pieceIds);
@@ -324,10 +325,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   function eraseRows(rows, withMoves) {
     settle();
     setPicked(null);
-    changeItems((items) => {
-      const left = removeRows(items, rows, withMoves, removeItem);
-      return { items: left, now: Math.min(rows[0].t, totalOf(left)) };
-    });
+    changeItems((items) => ({ items: removeRows(items, rows, withMoves, removeItem), now: rows[0].t }));
     say(`대본 ${rows.length}줄 삭제함. 되돌리기 가능`);
   }
 
@@ -336,7 +334,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     pickItem(row.lines[0]);
     if (row.lines.length > 1) select(row.lines.flatMap(membersOf));
     const speaks = membersOf(row.lines[0]).length > 0;
-    say(speaks ? "인물 끌기 / 갈 곳 누르기: 이 대사에서 이동" : "인물 끌기: 여기서 이동");
+    say(speaks ? `인물 끌기 / 갈 곳 누르기: 이 대사에서 이동 / ${MANY_ROWS}` : `인물 끌기: 여기서 이동 / ${MANY_ROWS}`);
   }
 
   // 고치는 중인 대사. 다 같이 하는 같은 말이면 여러 개다
@@ -396,7 +394,15 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       if (Math.abs(moveItems(act.items, picked.ids, by).now - first) < EPS) return say("앞이 막혀 옮길 수 없음");
       return dropItems(by);
     }
-    const t = Math.max(0, pickedItem.t + by);
+    // 여럿이 함께 하는 대사를 모두 골랐으면 모두 옮긴다. 고치기와 삭제도 그렇다
+    if (editingLines.length > 1) {
+      const ids = editingLines.map((line) => line.id);
+      if (Math.abs(moveItems(act.items, ids, by).now - pickedItem.t) < EPS) return say("앞이 막혀 옮길 수 없음");
+      settle();
+      changeItems((items) => moveItems(items, ids, by));
+      return say("함께 하는 대사 옮김");
+    }
+    const t = moveItems(act.items, [pickedItem.id], by).now; // 앞의 막대에 닿는 곳까지만
     if (Math.abs(moveItem(act.items, pickedItem.id, t).now - pickedItem.t) < EPS) return say("앞이 막혀 옮길 수 없음. 순서 변경: 막대를 끌어 앞 막대 넘기기");
     dropItem(pickedItem, t);
   }
@@ -437,7 +443,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     const gone = pickedItems.length > 0 ? pickedItems : editingLines.length > 0 ? editingLines : [pickedItem];
     changeItems((items) => {
       const left = gone.reduce((rest, item) => removeItem(rest, item.id), items);
-      return { items: left, now: Math.min(now, totalOf(left)) };
+      return { items: left, now };
     });
     say(`막대${pickedItems.length > 0 ? ` ${pickedItems.length}개` : ""} 삭제함. 되돌리기 가능`);
     setPicked(null);
@@ -653,7 +659,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     group && { shape: "pencil", label: "이름 바꾸기", name: "그룹 이름 바꾸기", run: () => setForm({ kind: "renameGroup", id: group.id }) },
     group && { shape: "group", label: "구성원 바꾸기", run: () => { settle(); setDialog("members"); } },
     group && { shape: "cut", label: "그룹 풀기", run: dissolveGroup },
-    selected.length > 0 && { shape: "trash", label: "삭제", name: `${selectedName} 삭제`, danger: true, run: () => askRemove() },
+    selected.length > 0 && { shape: "trash", label: "삭제", name: `${selectedName} 삭제`, keys: canDeletePeople ? "Delete" : undefined, danger: true, run: () => askRemove() },
   ].filter(Boolean);
 
   // 장이 많아 색인표가 넘쳐도 보고 있는 장은 보이게
@@ -673,7 +679,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => { settle(); setDialog("info"); }} />
         <span className="space" />
         <ThemeButton />
-        <IconButton shape="undo" name="되돌리기" hint={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
+        <IconButton shape="undo" name="되돌리기" keys={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
       </header>
 
       <div className="work">
@@ -877,6 +883,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       {(dialog === "music" || openedSong) && (
         <MusicDialog
           song={openedSong}
+          fits={songActions.fits}
           hasLines={linesAfter(act.items, now)}
           onChoose={songActions.putSong}
           onClose={() => setDialog(null)}

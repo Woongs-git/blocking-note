@@ -1,6 +1,6 @@
 // PDF를 읽는 도구(pdf.js)를 쓰는 곳. 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않는다
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { isUnreadable, joinPages, markCuts, pageLines } from "../model/pdfText.js";
+import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../model/pdfText.js";
 
 // 한글 글자표. 글자표가 파일에 없는 PDF를 읽을 때 쓴다. 완성본(build)에서는 vite.config.js가 cmaps로 옮겨 둔다
 const cMapPath = import.meta.env.DEV ? "/node_modules/pdfjs-dist/cmaps/" : `${import.meta.env.BASE_URL}cmaps/`;
@@ -19,7 +19,7 @@ export async function openPdf(file) {
   return getDocument({ data, cMapUrl: new URL(cMapPath, location.href).href, cMapPacked: true }).promise;
 }
 
-// from쪽부터 to쪽까지의 글. problem: null | "empty"(글자가 없는 스캔본) | "unreadable"(글자가 깨짐)
+// from쪽부터 to쪽까지의 글. empty: 글자가 없는 쪽들. problem: null | "empty"(글자가 없는 스캔본) | "unreadable"(글자가 깨짐)
 export async function readPdfText(pdf, from, to, names) {
   const { OPS } = await import("pdfjs-dist");
   const pages = [];
@@ -31,6 +31,7 @@ export async function readPdfText(pdf, from, to, names) {
     pages.push(pageLines(markCuts(items.filter((item) => item.str !== undefined), drawn)));
   }
   const text = joinPages(pages, names);
-  if (!pages.flat().some((line) => line)) return { text: "", problem: "empty" };
-  return { text, problem: isUnreadable(text) ? "unreadable" : null };
+  const empty = emptyPages(pages, from);
+  if (empty.length === pages.length) return { text: "", problem: "empty" };
+  return { text, empty, problem: isUnreadable(text) ? "unreadable" : null };
 }

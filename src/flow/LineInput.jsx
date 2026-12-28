@@ -45,16 +45,16 @@ export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }
         autoComplete="off"
         placeholder={owner ? "입력 후 Enter" : `${EXAMPLES[noteKind]} (인물 선택 시 그 인물의 대사)`}
         value={text}
+        data-saved={editing?.text}
         onChange={(e) => setText(e.target.value)}
         onBlur={saveEdited}
         onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }} // 한글을 조합하는 중
       />
-      <IconButton shape={editing ? "pencil" : "enter"} name={editing ? "수정" : "넣기"} hint="Enter" text={editing ? "수정" : "넣기"} className="labeled" />
+      <IconButton shape={editing ? "pencil" : "enter"} name={editing ? "수정" : "넣기"} keys="Enter" text={editing ? "수정" : "넣기"} className="labeled" />
     </form>
   );
 }
 
-// 이동 막대에 붙이는 메모. Enter를 누르거나 다른 곳을 누르면 저장한다
 // 고른 이동의 빠르기. moves가 여럿이면 한꺼번에 바꾼다
 export function PaceSelect({ moves, onChange }) {
   const paces = new Set(moves.map(paceOf));
@@ -70,6 +70,7 @@ export function PaceSelect({ moves, onChange }) {
   );
 }
 
+// 이동 막대에 붙이는 메모. Enter를 누르거나 다른 곳을 누르면 저장한다
 export function MemoInput({ item, onSave }) {
   return (
     <label className="memo">

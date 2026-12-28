@@ -5,6 +5,7 @@ import StageFloor from "./StageFloor.jsx";
 import Rulers from "./Ruler.jsx";
 import { ViewTools } from "./StageZoom.jsx";
 import { pathOf, positionAt } from "../model/act.js";
+import { KEYS } from "../common/keys.js";
 import { listenWheel } from "../common/wheel.js";
 import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/camera.js";
 import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow.js";
@@ -400,7 +401,7 @@ export default function Stage({
           const label = person.mark ?? [...person.name].slice(0, 4).join("");
           return (
             <g key={person.id} data-person={person.id} className={selected.includes(person.id) ? "dot picked" : "dot"} transform={`translate(${X(x)} ${Y(y)})`}>
-              <title>{person.name}</title>
+              <title>{`${person.name}\n끌기: 길 그리기\nShift+누르기: 함께 선택\n${KEYS.command}+끌기, 선택 후 ${KEYS.command}+화살표: 시작 자리 이동\n선택 후 Delete: 삭제`}</title>
               <circle r={dotSize + 11} fill="transparent" />
               <circle r={dotSize} className="body" fill={person.color} />
               <text y={dotSize * 0.3} fontSize={dotSize * ([0.86, 0.86, 0.86, 0.62][label.length] ?? 0.55)}>{label}</text>

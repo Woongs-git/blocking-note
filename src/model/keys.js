@@ -5,6 +5,9 @@ export const isEnter = ({ key, isComposing, keyCode }) => key === "Enter" && !is
 const NOT_TEXT = ["checkbox", "radio", "file", "button", "submit", "range"];
 export const isTextField = ({ tagName, type }) => tagName === "TEXTAREA" || (tagName === "INPUT" && !NOT_TEXT.includes(type));
 
+// ⌘Z를 앱 대신 이 칸의 글자에 써야 하는지. 글을 다 지웠어도 원래 글(saved)이 있었으면 글자를 되돌린다
+export const hasOwnUndo = ({ value, defaultValue, dataset }) => Boolean(value || defaultValue || dataset.saved);
+
 // 맥의 ⌘(metaKey)와 윈도우의 Ctrl(ctrlKey)은 하는 일이 같다
 export const isCommand = (e) => e.metaKey || e.ctrlKey;
 

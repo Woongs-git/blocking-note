@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mergeShows } from "../shows.js";
+import { mergeShows, stillRemoved } from "../shows.js";
 
 const show = (id, updatedAt, title = id) => ({ id, updatedAt, title });
 
@@ -17,4 +17,8 @@ test("저장하지 못한 공연은 옛 내용으로 덮지 않는다", () => {
 
 test("지웠는데 저장하지 못한 공연은 다시 나타나지 않는다", () => {
   expect(mergeShows([], [show("a", 1)], ["a"])).toEqual({ shows: [], changed: [] });
+});
+
+test("지운 공연을 다른 탭에서 고쳐 다시 나타났으면, 옛 내용으로 되살리지 않게 되살리기를 뺀다", () => {
+  expect(stillRemoved([show("a", 1), show("b", 1)], [show("a", 5)])).toEqual([show("b", 1)]);
 });

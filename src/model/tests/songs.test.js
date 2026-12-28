@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
 import { endOf, flowing, secondsAt, timeAtSecond } from "../flow.js";
-import { addSong, fileSecond, fillSongs, isJoined, linesAfter, marksIn, mixed, relinkSong, replaceSong, setMark, songAt, songNear, splitSong, trimSong } from "../songs.js";
-import { loadShows, saveShow } from "../storage.js";
+import { addSong, fileSecond, fillSongs, isJoined, linesAfter, marksIn, mixed, isRightFile, relinkSong, setMark, songAt, songNear, splitSong, trimSong } from "../songs.js";
+import { lineLength } from "../flow.js";
+import { isReadable, loadShows, saveShow } from "../storage.js";
 
 const song = (id, t, d) => ({ id, type: "song", name: `${id}.mp3`, t, d });
 // 노래(0~10, 안에 이동 둘) → 대사(10~14) → 노래(14~24, 안에 이동 하나)
@@ -88,10 +89,10 @@ test("뒤에 대사가 있는지 안다", () => {
 });
 
 test("다른 파일로 바꾸면 길이가 달라진 만큼 뒤가 따라온다", () => {
-  const longer = times(replaceSong(scene(), "s1", song("new", 0, 13)));
-  expect(longer).toEqual({ new: 0, a1: 1, b1: 6, l1: 13, l2: 15, s2: 17, a2: 18 });
+  const longer = times(relinkSong(scene(), "s1", { name: "새 파일", d: 13 }));
+  expect(longer).toEqual({ s1: 0, a1: 1, b1: 6, l1: 13, l2: 15, s2: 17, a2: 18 });
   // 짧아져도 노래에 맞춰 둔 이동(8에 끝남)보다 앞으로는 오지 않는다
-  expect(times(replaceSong(scene(), "s1", song("new", 0, 5))).l1).toBe(8);
+  expect(times(relinkSong(scene(), "s1", { name: "새 파일", d: 5 })).l1).toBe(8);
 });
 
 test("노래를 빼면 그 안의 이동은 남고, 뒤의 빈 시간만 줄어든다", () => {
@@ -211,10 +212,18 @@ test("나눈 앞 조각을 빼면 뒤 조각과 그 안의 이동이 함께 당�
 
 test("없어진 파일을 다시 고르면 같은 파일의 조각들이 모두 새 파일을 쓴다. 새 파일이 짧으면 하지 않는다", () => {
   const cut = splitSong([song("s1", 0, 10)], "s1", 4, "right");
-  const again = relinkSong(cut, "right", song("file2", 0, 10));
-  expect(again.map((i) => [i.id, i.file, i.t, i.d])).toEqual([["s1", "file2", 0, 4], ["right", "file2", 4, 6]]);
-  expect(relinkSong(cut, "right", song("file2", 0, 5))).toBe(null);
-  expect(relinkSong([song("s1", 0, 10)], "s1", song("file2", 0, 10))).toBe(null); // 다듬지 않은 노래는 통째로 바꾸면 된다
+  const again = relinkSong(cut, "right", { name: "새 파일", d: 10 });
+  // 파일의 이름표(file)는 그대로다. 그래야 다른 컴퓨터에 있는 같은 파일과 끊어지지 않는다
+  expect(again.map((i) => [i.id, i.name, i.file, i.t, i.d])).toEqual([["s1", "새 파일", cut[0].file, 0, 4], ["right", "새 파일", cut[1].file, 4, 6]]);
+});
+
+test("조금 짧은 파일을 다시 연결하면 마지막 조각만 줄고, 조각이 안 남을 만큼 짧으면 받지 않는다", () => {
+  const cut = [...splitSong([song("s1", 0, 130)], "s1", 65, "right"), line("l1", "a", 131, 2)];
+  const again = relinkSong(cut, "s1", { name: "n", d: timeAtSecond(99.5) });
+  expect(times(again)).toEqual({ s1: 0, right: 65, l1: 131 });
+  expect(again[0].d).toBe(65);
+  expect(again[1].d).toBeCloseTo(timeAtSecond(49.5));
+  expect(relinkSong(cut, "s1", { name: "n", d: 65 })).toBe(null);
 });
 
 test("다듬고 나눈 노래를 저장했다 열어도 그대로다. 시작 자리가 숫자가 아니면 저장하지 않는다", () => {
@@ -248,8 +257,8 @@ test("노래를 옮기고 다듬고 나눠도 이름표는 제 소리에 붙어 
 });
 
 test("없어진 파일을 다시 골라도 이름표와 박자는 남는다", () => {
-  const [again] = replaceSong([{ ...named(), bpm: 75, firstBeat: 1.5 }], "s1", song("file2", 0, 13));
-  expect(again).toMatchObject({ id: "file2", bpm: 75, firstBeat: 1.5 });
+  const [again] = relinkSong([{ ...named(), bpm: 75, firstBeat: 1.5 }], "s1", { name: "file2", d: 13 });
+  expect(again).toMatchObject({ id: "s1", name: "file2", bpm: 75, firstBeat: 1.5 });
   expect(seen(again)).toEqual([["1절", 2.6], ["후렴", 7.8]]);
 });
 
@@ -263,5 +272,21 @@ test("이름표가 있는 노래를 저장했다 열어도 그대로다. 자리�
 
 test("노래가 끝난 뒤까지 걷는 사람이 있어도, 더 긴 파일로 바꾸면 뒤의 대사는 새 노래가 끝난 다음이다", () => {
   const items = [song("s1", 0, 10), move("a1", "a", 9, 3), line("l1", "b", 10, 2)];
-  expect(times(replaceSong(items, "s1", song("new", 0, 13))).l1).toBe(13);
+  expect(times(relinkSong(items, "s1", { name: "n", d: 13 })).l1).toBe(13);
+});
+
+test("노래 앞의 대사를 지워도 노래와 함께 시작하는 이동이 0보다 앞으로 가지 않아서, 저장된다", () => {
+  const [a, b] = [lineLength("가".repeat(14)), lineLength("가".repeat(8))]; // 더하고 빼면 소수가 아주 조금 모자란다
+  const items = [line("l1", "a", 0, a), line("l2", "a", a, b), song("s1", a + b, 60), move("m", "a", a + b, 2)];
+  const left = ["l1", "l2"].reduce(mixed.removeItem, items);
+  expect(left.find((i) => i.id === "m").t).toBe(0);
+  expect(isReadable(showWith(left))).toBe(true);
+});
+
+test("파일을 잘못 골랐다가 되돌리면, 길이가 달라서 없는 파일로 본다", () => {
+  const one = song("s1", 0, timeAtSecond(100)); // 100초짜리 노래
+  expect(isRightFile(one, 100)).toBe(true);
+  expect(isRightFile(one, 98)).toBe(true); // 같은 노래도 파일마다 조금 다르다
+  expect(isRightFile(one, 60)).toBe(false);
+  expect(isRightFile({ ...one, d: 10, from: 20, full: 100 }, 100)).toBe(true); // 다듬은 노래는 원래 길이와 견준다
 });

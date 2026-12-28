@@ -520,6 +520,11 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .bar-tip { position: fixed; z-index: 30; box-sizing: border-box; max-width: 340px; padding: 10px 12px; font-size: 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: none; animation: say 0.12s 0.35s backwards; }
 .bar-tip b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .bar-tip p { margin: 2px 0 0; }
+.button-tip { position: fixed; inset: auto; margin: 0; padding: 6px 10px; box-sizing: border-box; max-width: 300px; font-size: 13px; line-height: 1.5; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); pointer-events: none; animation: say 0.12s 0.2s backwards; }
+.button-tip kbd { margin-left: 8px; }
+.button-tip p { margin: 0; font-size: 12px; color: var(--soft); }
+/* 자판의 키 모양 */
+kbd { display: inline-block; min-width: 20px; box-sizing: border-box; padding: 0 5px; font: inherit; font-size: 12px; line-height: 18px; text-align: center; color: var(--ink); background: var(--button); border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; }
 .bar-tip em { color: var(--soft); }
 .bar-tip ul { margin: 8px 0 0; padding: 7px 0 0; list-style: none; font-size: 12px; color: var(--soft); border-top: 1px solid var(--line); }
 .row.drop, .row.drop .label { background: var(--hover); }

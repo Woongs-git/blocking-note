@@ -16,7 +16,7 @@ export function DrawBar({ shape, onShape, snap, onSnap, onCancel }) {
       {SHAPES.map(([key, name]) => <button key={key} aria-pressed={shape === key} onClick={() => onShape(key)}>{name}</button>)}
       <i className="divider" />
       <SnapButton snap={snap} onSnap={onSnap} />
-      <IconButton shape="close" name="그리기 그만두기" hint="Esc" onClick={onCancel} />
+      <IconButton shape="close" name="그리기 그만두기" keys="Esc" onClick={onCancel} />
     </div>
   );
 }
@@ -63,8 +63,8 @@ export default function PieceBar({ piece: saved, fresh, low, snap, onSnap, movin
       <SnapButton snap={snap} onSnap={onSnap} />
       <IconButton shape="route" name="이동" hint="켠 뒤 끌기: ‘지금’부터 이동하는 길 그리기" text="이동" className="labeled" aria-pressed={moving} onClick={onMoving} />
       <IconButton shape="copy" name="하나 더" hint="복제" text="하나 더" className="labeled" onClick={onCopy} />
-      <IconButton shape="trash" name={`${piece.name} 삭제`} text="삭제" className="labeled danger" onClick={onRemove} />
-      <IconButton shape="close" name="선택 취소" hint="Esc" onClick={onCancel} />
+      <IconButton shape="trash" name={`${piece.name} 삭제`} keys="Delete" text="삭제" className="labeled danger" onClick={onRemove} />
+      <IconButton shape="close" name="선택 취소" keys="Esc" onClick={onCancel} />
     </div>
   );
 }

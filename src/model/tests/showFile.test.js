@@ -33,3 +33,13 @@ test("제목에 파일 이름으로 못 쓰는 글자가 있으면 바꾼다", (
   expect(fileNameOf({ title: "로미오/줄리엣: 1막?" })).toBe("로미오 줄리엣 1막 블로킹.json");
   expect(fileNameOf({ title: "..." })).toBe("공연 블로킹.json");
 });
+
+test("열면 화면이 멈추거나 밖으로 연결될 수 있는 파일은 받지 않는다", () => {
+  const read = (change) => { const copy = structuredClone(show); change(copy); return readShowFile(showFileText(copy), "new", []); };
+  expect(read((s) => { s.people[0].mark = "1"; })).not.toBe(null);
+  expect(read((s) => { s.people[0].mark = {}; })).toBe(null);
+  expect(read((s) => { s.people[0].color = "url(https://example.com/a.png)"; })).toBe(null);
+  expect(read((s) => { s.groups[0].color = "red"; })).toBe(null);
+  expect(read((s) => { s.acts[0].items[1].memberIds = ["zz"]; })).toBe(null); // 한 사람의 막대에 없는 사람들
+  expect(read((s) => { s.acts[0].items[4].d = 1e13; })).toBe(null);
+});

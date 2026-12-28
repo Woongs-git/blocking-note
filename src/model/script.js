@@ -4,15 +4,23 @@ import { EPS, lineLength, membersOf, removeItem, totalOf } from "./flow.js";
 import { namesIn, noteKind } from "./notes.js";
 import { addPeople, editAct } from "./show.js";
 
-const NAME = "[^:：()（）[\\].?!…\"“”]{1,12}?";
+const LONG = 12; // 이보다 긴 이름은 아는 배역이거나 되풀이될 때만 이름으로 본다
+const nameUpTo = (length) => `[^:：()（）[\\].?!…"“”]{1,${length}}?`;
 const ASIDE = "(?:[(（][^)）]*[)）])?"; // 이름 뒤의 (웃으며)
 // 이름을 적는 방식들. [대괄호], 쌍점, 탭이나 여러 칸, 이름만 있는 줄, 한 칸
-const BRACKET = new RegExp(`^\\[(${NAME})\\]\\s*(${ASIDE})\\s*[:：]?\\s*(.+)$`);
-const BRACKET_ALONE = new RegExp(`^\\[(${NAME})\\]\\s*(${ASIDE})$`);
-// 쌍점 양쪽이 모두 숫자면 "10:30" 같은 시각이다
-const COLON = new RegExp(`^(${NAME})\\s*(${ASIDE})\\s*(?:(?<!\\d)[:：]|[:：](?!\\d))\\s*(.*)$`);
-const GAP = new RegExp(`^(${NAME})(${ASIDE})(?:\\t|\\s{2,})\\s*(.+)$`);
-const ALONE = new RegExp(`^(${NAME})\\s*(${ASIDE})$`);
+// 아는 배역(known)의 이름은 길거나 "Mr. Kim"처럼 점이 있어도 알아본다
+function patternsFor(known) {
+  const names = known.filter(Boolean).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const [marked, plainName] = [30, LONG].map((length) => [...names, nameUpTo(length)].join("|")); // 표시가 있는 방식은 긴 이름도 찾아본다
+  return {
+    BRACKET: new RegExp(`^\\[(${marked})\\]\\s*(${ASIDE})\\s*[:：]?\\s*(.+)$`),
+    BRACKET_ALONE: new RegExp(`^\\[(${marked})\\]\\s*(${ASIDE})$`),
+    // 쌍점 양쪽이 모두 숫자면 "10:30" 같은 시각이다
+    COLON: new RegExp(`^(${marked})\\s*(${ASIDE})\\s*(?:(?<!\\d)[:：]|[:：](?!\\d))\\s*(.*)$`),
+    GAP: new RegExp(`^(${plainName})(${ASIDE})(?:\\t|\\s{2,})\\s*(.+)$`),
+    ALONE: new RegExp(`^(${plainName})\\s*(${ASIDE})$`),
+  };
+}
 const SPACE = new RegExp(`^([^\\s:：()（）[\\].,?!…"“”]{1,12}?)(${ASIDE}) (.+)$`);
 
 const PAGE_NUMBER = /^[-–—\s]*\d{1,4}(\s*\/\s*\d{1,4})?[-–—\s]*$/;
@@ -51,11 +59,14 @@ const isStuckNote = (text, names) =>
 const plain = (text) => text.replace(/\s/g, ""); // "민 수"와 "민수"는 같은 이름이다
 const sameName = (known, name) => known === name || (name.length >= 2 && known.endsWith(name)); // "김민석"과 "민석"
 
-// 줄에서 이름을 떼어 내는 함수를 고른다. 대본 하나는 한 가지 방식으로 적으니, 가장 많이 맞는 방식만 쓴다
+// 줄에서 이름을 떼어 내는 함수(read)를 고른다. closed: 쌍점처럼 이름의 끝을 표시하는 방식인지. 대본 하나는 한 가지 방식으로 적으니, 가장 많이 맞는 방식만 쓴다
 function chooseStyle(lines, known) {
   const isKnown = (name) => known.some((k) => sameName(plain(k), plain(name)));
 
-  function style(pattern, isName) {
+  const repeated = (name, count) => isKnown(name) || count >= 2;
+  const always = (name, count) => name.length <= LONG || repeated(name, count);
+
+  function style(pattern, isName, closed = false) {
     const counts = new Map(); // 이름 → 나온 횟수
     for (const m of lines.map((l) => l.match(pattern)).filter(Boolean)) {
       counts.set(plain(m[1]), (counts.get(plain(m[1])) ?? 0) + 1);
@@ -65,21 +76,21 @@ function chooseStyle(lines, known) {
       const m = text.match(pattern);
       return m && names.has(plain(m[1])) ? { name: m[1].trim(), text: `${m[2]} ${m[3] ?? ""}`.trim() } : null;
     };
-    return { read, hits: lines.filter(read).length };
+    return { read, closed, hits: lines.filter(read).length };
   }
 
-  const repeated = (name, count) => isKnown(name) || count >= 2;
+  const { BRACKET, BRACKET_ALONE, COLON, GAP, ALONE } = patternsFor(known);
   const styles = [
-    style(BRACKET, () => true),
+    style(BRACKET, always, true),
     style(BRACKET_ALONE, repeated),
-    style(COLON, () => true),
+    style(COLON, always, true),
     style(GAP, repeated),
     style(ALONE, repeated),
   ];
   const best = styles.reduce((top, s) => (s.hits > top.hits ? s : top));
   // 한 칸은 보통 글에도 흔해서, 다른 방식보다 두 배 넘게 맞을 때만 고른다
   const space = style(SPACE, (name, count) => isKnown(name) || count >= 3);
-  return (space.hits > best.hits * 2 ? space : best).read;
+  return space.hits > best.hits * 2 ? space : best;
 }
 
 // 맥이나 PDF에서 복사한 한글은 "ㅁㅣㄴ"처럼 나뉘어 있을 수 있어서 합친다
@@ -93,7 +104,7 @@ export function parseScript(source, known = []) {
   const lines = linesOf(source);
   const spelled = new Map(known.map((name) => [plain(name), name])); // 띄어쓰기만 다르면 아는 이름이나 처음 나온 이름으로 적는다
   const spell = (name) => spelled.get(plain(name)) ?? spelled.set(plain(name), name).get(plain(name));
-  const readName = chooseStyle(lines, known);
+  const { read: readName, closed } = chooseStyle(lines, known);
   const names = [...new Set([...known, ...lines.map(readName).filter(Boolean).map((n) => n.name)])];
   const rows = [];
   let speaker = null; // 말하던 사람. 빈 줄이 나오면 끝난다
@@ -126,7 +137,7 @@ export function parseScript(source, known = []) {
     }
     if (PAGE_NUMBER.test(text)) continue;
 
-    const named = waiting ? null : readName(text);
+    const named = waiting && !closed ? null : readName(text); // 이름만 따로 적는 대본에서는, 이름 다음 줄이 이름처럼 보여도 대사다
     if (named) {
       speaker = named.name.split(/[,，/·&]/).map((n) => n.trim()).filter(Boolean).map(spell);
       before = speaker;

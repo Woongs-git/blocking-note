@@ -58,10 +58,11 @@ export default function PdfPicker({ names, onText }) {
     const to = clamp(Math.round(Number(range.to)) || from, from, last);
     setRange({ from: String(from), to: String(to) });
     work("글자 가져오는 중…", async () => {
-      const { text, problem } = await readPdfText(file.pdf, from, to, names);
+      const { text, problem, empty } = await readPdfText(file.pdf, from, to, names);
       if (problem) return PROBLEMS[problem];
       if (open.current) onText(text);
-      return `${from}~${to}쪽 가져옴. 필요 없는 부분은 아래 칸에서 삭제`;
+      const skipped = empty.length > 0 ? ` 글자가 없는 쪽: ${empty.slice(0, 5).join(", ")}${empty.length > 5 ? ` 외 ${empty.length - 5}쪽` : ""}.` : "";
+      return `${from}~${to}쪽 가져옴.${skipped} 필요 없는 부분은 아래 칸에서 삭제`;
     });
   }
 

@@ -12,7 +12,9 @@ export default function InlineForm({ label, start = "", button, onSubmit, onClos
 
   function onKeyDown(e) {
     if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); // 한글을 조합하는 중
-    if (e.key === "Escape" && !e.nativeEvent.isComposing) onClose();
+    if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+    e.stopPropagation(); // 고른 인물까지 놓지 않게
+    onClose();
   }
 
   return (

@@ -243,3 +243,16 @@ test("비키는 막대가 함께 옮긴 막대들 사이에 끼어도 간격은 
   const items = [move("a1", "a", 0, 1), move("a2", "a", 2, 1), move("a3", "a", 5, 2)];
   expect(times(moveItems(items, ["a1", "a2"], 5).items)).toEqual({ a1: 5, a2: 7, a3: 8 });
 });
+
+test("함께 끈 막대는 아무리 많이 끌어도 같은 사람의 앞 막대를 뛰어넘지 않는다", () => {
+  const items = [move("a1", "a", 0, 2), move("a2", "a", 5, 2), move("b1", "b", 5, 1)];
+  expect(times(moveItems(items, ["a2", "b1"], -5).items)).toEqual({ a1: 0, a2: 2, b1: 2 });
+  expect(moveItems([move("a1", "a", 0, 0.5), move("a2", "a", 0.5, 4)], ["a2"], -0.5).now).toBe(0.5); // Shift+←
+});
+
+test("막대가 천 개가 넘어도 금방 정리한다", () => {
+  const items = Array.from({ length: 1200 }, (_, i) => line(`l${i}`, i % 2 ? "a" : "b", i, 1));
+  const start = performance.now();
+  expect(items.reduce((rest, i) => removeItem(rest, i.id), items)).toEqual([]);
+  expect(performance.now() - start).toBeLessThan(3000); // 고치기 전에는 7초가 넘었다
+});

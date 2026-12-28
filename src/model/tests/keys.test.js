@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isCommand, isEnter, isTextField, keyNames } from "../keys.js";
+import { hasOwnUndo, isCommand, isEnter, isTextField, keyNames } from "../keys.js";
 
 test("한글을 조합하는 중의 Enter는 무시한다", () => {
   expect(isEnter({ key: "Enter", isComposing: false, keyCode: 13 })).toBe(true);
@@ -25,4 +25,12 @@ test("맥의 ⌘와 윈도우의 Ctrl을 같은 키로 받는다", () => {
   expect(isCommand({ metaKey: true, ctrlKey: false })).toBe(true);
   expect(isCommand({ metaKey: false, ctrlKey: true })).toBe(true);
   expect(isCommand({ metaKey: false, ctrlKey: false, altKey: true, shiftKey: true })).toBe(false);
+});
+
+test("글을 다 지운 칸에서도 되돌리기는 글자부터 되돌린다. 처음부터 빈 칸이면 앱이 되돌린다", () => {
+  const field = (value, defaultValue = "", saved) => ({ value, defaultValue, dataset: { saved } });
+  expect(hasOwnUndo(field("안녕"))).toBe(true);
+  expect(hasOwnUndo(field("", "", "저장된 대사"))).toBe(true);
+  expect(hasOwnUndo(field("", "저장된 메모"))).toBe(true);
+  expect(hasOwnUndo(field(""))).toBe(false);
 });

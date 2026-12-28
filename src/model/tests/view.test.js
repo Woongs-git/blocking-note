@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { move, showWith } from "./fixtures.js";
 import { addAct } from "../show.js";
-import { readView } from "../view.js";
+import { nowIn, readView } from "../view.js";
 
 const show = addAct(showWith([move("m", "a", 0, 2)]), "act2");
 
@@ -19,4 +19,9 @@ test("기억한 것이 없거나 망가졌으면 처음부터", () => {
   for (const text of [null, "{", "null", '{"actIndex":0,"now":"a"}']) {
     expect(readView(show, text)).toEqual({ actIndex: 0, now: 0 });
   }
+});
+
+test("막대가 지워져 장이 짧아졌으면 지금도 장의 끝으로 온다", () => {
+  expect(nowIn(show, 0, 10)).toBe(2);
+  expect(nowIn(show, 0, 1)).toBe(1);
 });

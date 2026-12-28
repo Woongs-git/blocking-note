@@ -2,15 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { storage } from "../common/browserStorage.js";
 import { fillKinds } from "../model/notes.js";
 import { fillSongs } from "../model/songs.js";
-import { mergeShows } from "../model/shows.js";
-import { KEY, loadShows, removeShow, saveShow } from "../model/storage.js";
+import { mergeShows, stillRemoved } from "../model/shows.js";
+import { KEY, loadShows, peekShows, removeShow, saveAgain, saveShow } from "../model/storage.js";
 
 // 전에 적은 공연은 지문과 음향·조명이 나뉘어 있지 않아서, 읽을 때 나눈다
-function load() {
-  const { shows, problem } = loadShows(storage, Date.now());
-  return { shows: shows.map(fillKinds).map(fillSongs), problem };
-}
-const first = load(); // 앱을 열 때 한 번 읽는다
+const fill = (stored) => ({ ...stored, shows: stored.shows.map(fillKinds).map(fillSongs) });
+const first = fill(loadShows(storage, Date.now())); // 앱을 열 때 한 번 읽는다
 
 // 공연 목록을 갖고 있는 곳
 export function useShows() {
@@ -26,15 +23,23 @@ export function useShows() {
   useEffect(() => {
     function reload(e) {
       if (e.key !== null && e.key !== KEY) return;
-      const stored = load();
-      if (stored.problem !== null) return;
-      const { shows: merged, changed } = mergeShows(latest.current.shows, stored.shows, latest.current.unsaved);
+      const stored = fill(peekShows(storage));
+      if (!stored.ok) return;
+      // 이 앱이 못 읽는 공연도 저장하지 못한 공연처럼 이 탭의 것을 그대로 둔다
+      const { shows: merged, changed } = mergeShows(latest.current.shows, stored.shows, [...latest.current.unsaved, ...stored.unread]);
       setShows(merged);
+      setRemoved((list) => stillRemoved(list, merged));
+      retry(merged, latest.current.unsaved);
       setVersions((old) => ({ ...old, ...Object.fromEntries(changed.map((id) => [id, (old[id] ?? 0) + 1])) }));
     }
     window.addEventListener("storage", reload);
     return () => window.removeEventListener("storage", reload);
   }, []);
+
+  // 자리가 났을 수 있으니, 저장하지 못한 공연을 다시 저장해 본다
+  function retry(list, ids) {
+    if (ids.length > 0) setUnsaved(saveAgain(storage, list, ids));
+  }
 
   function report(id, ok) {
     setUnsaved((ids) => (ok ? ids.filter((other) => other !== id) : [...new Set([...ids, id])]));
@@ -50,8 +55,11 @@ export function useShows() {
   }
 
   function remove(show) {
-    report(show.id, removeShow(storage, show.id));
-    setShows((list) => list.filter((s) => s.id !== show.id));
+    const ok = removeShow(storage, show.id);
+    const left = shows.filter((s) => s.id !== show.id);
+    report(show.id, ok);
+    if (ok) retry(left, unsaved.filter((id) => id !== show.id));
+    setShows(left);
     setRemoved((list) => [...list, show]);
   }
 

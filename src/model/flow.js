@@ -18,10 +18,11 @@ export const moversOf = (item) => (item.pieceId ? [item.pieceId] : membersOf(ite
 export const overlaps = (item, from, to) => item.t < to - EPS && endOf(item) > from + EPS;
 
 // 겹칠 수 없는 사이: 같은 사람(대도구)의 이동끼리, 대사끼리. 지문끼리, 음향·조명끼리도 같다
-export function isRival(a, b) {
-  if (a.type !== b.type) return false;
-  const [ma, mb] = [moversOf(a), moversOf(b)];
-  return ma.some((id) => mb.includes(id)) || (ma.length === 0 && mb.length === 0 && a.kind === b.kind);
+export const isRival = (a, b) => lanesOf(a).some((lane) => lanesOf(b).includes(lane));
+// 막대가 차지하는 줄들. 같은 줄에서는 겹칠 수 없다
+function lanesOf(item) {
+  const movers = moversOf(item);
+  return movers.length > 0 ? movers.map((id) => `${item.type} ${id}`) : [`${item.type}, ${item.kind}`];
 }
 
 // from과 그 뒤에 시작하는 막대를 모두 by만큼 민다
@@ -32,12 +33,13 @@ export function tidy(items, firstId) {
   const inOrder = [...items].sort((a, b) =>
     Math.abs(a.t - b.t) < EPS ? (b.id === firstId) - (a.id === firstId) : a.t - b.t,
   );
-  const placed = [];
-  for (const item of inOrder) {
-    const busyUntil = placed.filter((p) => isRival(p, item)).map(endOf);
-    placed.push({ ...item, t: Math.max(item.t, ...busyUntil) });
-  }
-  return placed;
+  const busyUntil = new Map(); // 줄 → 그 줄이 비는 때
+  return inOrder.map((item) => {
+    const lanes = lanesOf(item);
+    const placed = { ...item, t: Math.max(item.t, ...lanes.map((lane) => busyUntil.get(lane) ?? 0)) };
+    for (const lane of lanes) busyUntil.set(lane, Math.max(busyUntil.get(lane) ?? 0, endOf(placed)));
+    return placed;
+  });
 }
 
 // 이 막대들과, 시간이 겹치는 막대들까지 모두 끝나는 때
@@ -239,7 +241,9 @@ export function moveItems(items, ids, by) {
   const others = items.filter((i) => !ids.includes(i.id)).sort((a, b) => a.t - b.t);
   const hits = (a, b) => isRival(a, b) && overlaps(a, b.t, endOf(b));
 
-  let shifted = Math.max(by, -Math.min(...group.map((i) => i.t)));
+  // 원래 앞에 있던 같은 사람의 막대는 벽이다. 많이 끌어도 뛰어넘지 않는다
+  const walls = group.flatMap((g) => others.filter((o) => o.t < g.t - EPS && isRival(o, g)).map((o) => endOf(o) - g.t));
+  let shifted = Math.max(by, -Math.min(...group.map((i) => i.t)), ...walls);
   const moved = () => group.map((i) => ({ ...i, t: i.t + shifted }));
   const push = () => Math.max(0, ...moved().flatMap((m) => others.filter((o) => o.t < m.t - EPS && hits(o, m)).map((o) => endOf(o) - m.t)));
   for (let more = push(); more > 0; more = push()) shifted += more;

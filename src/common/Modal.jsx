@@ -12,7 +12,7 @@ export default function Modal({ title, className = "", onClose, children }) {
     <dialog ref={dialog} className={`modal ${className}`} aria-label={title} onClose={onClose}>
       <h2>{title}</h2>
       {children}
-      <IconButton shape="close" name="닫기" hint="Esc" type="button" className="close" onClick={() => dialog.current.close()} />
+      <IconButton shape="close" name="닫기" keys="Esc" type="button" className="close" onClick={() => dialog.current.close()} />
     </dialog>
   );
 }

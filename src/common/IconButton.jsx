@@ -1,4 +1,4 @@
-// 글자 대신 그림 표시를 쓰는 버튼. 이름은 마우스를 올리면 나온다
+// 글자 대신 그림 표시를 쓰는 버튼. 마우스를 올리면 이름, 단축키, 설명이 나온다(ButtonTip.jsx)
 const SHAPES = {
   first: "M5 5h2.5v14H5zM19.5 5v14l-6-5v5l-6-7 6-7v5z",
   previous: "M15.5 4.5 17.6 6.6 12.2 12l5.4 5.4-2.1 2.1L8 12z",
@@ -60,10 +60,10 @@ const SHAPES = {
   showBottom: "M3 4h18v16H3zM5 6v7h14V6zM5 15v3h14v-3zM8.6 11.6h6.8L12 7.4z",
 };
 
-// text: 그림 옆에 붙이는 짧은 글
-export default function IconButton({ shape, name, hint, text, ...rest }) {
+// keys: 단축키. hint: 덧붙이는 설명. text: 그림 옆에 붙이는 짧은 글
+export default function IconButton({ shape, name, keys, hint, text, ...rest }) {
   return (
-    <button aria-label={name} title={hint ? `${name} (${hint})` : name} {...rest}>
+    <button aria-label={name} data-tip={name} data-keys={keys} data-hint={hint} {...rest}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" fillRule="evenodd" aria-hidden="true"><path d={SHAPES[shape]} /></svg>
       {text}
     </button>

@@ -2,13 +2,15 @@
 import { totalOf } from "./flow.js";
 import { clamp } from "./stage.js";
 
+// 막대를 지워 장이 짧아졌을 때, "지금"이 장의 끝을 넘지 않게 한다
+export const nowIn = (show, actIndex, now) => clamp(now, 0, totalOf(show.acts[actIndex].items));
+
 export function readView(show, text) {
   const start = { actIndex: 0, now: 0 };
   try {
     const { actIndex, now } = JSON.parse(text);
-    const act = show.acts[actIndex];
-    if (!act || !Number.isFinite(now)) return start;
-    return { actIndex, now: clamp(now, 0, totalOf(act.items)) };
+    if (!show.acts[actIndex] || !Number.isFinite(now)) return start;
+    return { actIndex, now: nowIn(show, actIndex, now) };
   } catch {
     return start; // 기억한 것이 없거나 읽을 수 없다
   }

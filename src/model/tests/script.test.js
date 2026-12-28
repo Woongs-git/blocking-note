@@ -217,3 +217,19 @@ test("⌘를 누르면 떨어진 줄을 더하고, 고른 줄을 다시 누르�
   expect(pickRows(rows, two, "a", { toggle: true }).ids).toEqual(["c"]);
   expect(pickRows(rows, two, "d", { shift: true }).ids).toEqual(["c", "d"]); // Shift는 마지막에 누른 줄부터
 });
+
+test("긴 이름은 아는 배역이거나 두 번 넘게 나오면 이름으로 본다", () => {
+  const long = "올가 세르게예브나 프로조로바";
+  const script = `올가: 안녕.\n${long}: 대사야.\n올가: 그래.`;
+  const rows = [{ names: ["올가"], text: "안녕." }, { names: [long], text: "대사야." }, { names: ["올가"], text: "그래." }];
+  expect(parseScript(script, [long])).toEqual(rows);
+  expect(parseScript(`${script}\n${long}: 또.`)).toEqual([...rows, { names: [long], text: "또." }]);
+  expect(parseScript("Mr. Kim: 네.\n민수: 응.", ["Mr. Kim"])[0]).toEqual({ names: ["Mr. Kim"], text: "네." });
+  // 한 번만 나온 긴 글은 이름이 아니다
+  expect(parseScript("민수: 안녕.\n\n무대 한가운데에 놓인 낡은 나무 의자 위: 편지가 있다.")[1].names).toEqual([]);
+});
+
+test("쌍점 뒤가 비어 있어도 다음 사람의 대사를 가져오지 않는다", () => {
+  expect(parseScript("민수:\n지영: 안녕.\n민수: 응.")).toEqual([{ names: ["지영"], text: "안녕." }, { names: ["민수"], text: "응." }]);
+  expect(parseScript("민수:\n어디 가?\n지영: 집.")[0]).toEqual({ names: ["민수"], text: "어디 가?" });
+});

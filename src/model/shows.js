@@ -11,3 +11,6 @@ export function mergeShows(mine, latest, unsaved) {
     changed: latest.filter((s) => !isUnsaved(s) && own(s.id)?.updatedAt !== s.updatedAt).map((s) => s.id),
   };
 }
+
+// 지운 공연들(removed) 가운데 되살릴 수 있는 것. 다른 탭에서 고쳐 목록에 다시 나타났으면 뺀다. 되살리면 새 내용을 옛것으로 덮게 된다
+export const stillRemoved = (removed, shows) => removed.filter((r) => !shows.some((s) => s.id === r.id));

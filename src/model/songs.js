@@ -23,9 +23,10 @@ function asBlocks(items, fn) {
     .map((i) => (isSong(i) ? { ...i, d: Math.max(endOf(i), ...inside.get(i.id).map(endOf)) - i.t } : i));
 
   const result = fn(packed);
+  // 더하고 빼면 소수가 아주 조금 모자랄 수 있다. 노래보다 앞이나 0보다 앞이 되지 않게 한다
   const unpacked = result.items.flatMap((i) => {
     const song = isSong(i) && songs.find((s) => s.id === i.id);
-    return song ? [{ ...i, d: song.d }, ...inside.get(i.id).map((one) => ({ ...one, t: one.t + i.t - song.t }))] : [i];
+    return song ? [{ ...i, d: song.d }, ...inside.get(i.id).map((one) => ({ ...one, t: Math.max(i.t, one.t + i.t - song.t) }))] : [i];
   });
   return { ...result, items: tidy(unpacked) };
 }
@@ -121,14 +122,6 @@ export function addSong(items, song, at, push) {
   return [placed, ...(by > 0 ? shiftFrom(items, next.t, by) : items)];
 }
 
-// 같은 자리의 노래를 다른 파일로 바꾼다. 박자와 이름표는 남고, 다듬은 모양은 새 파일에 맞지 않아서 버린다
-export function replaceSong(items, id, song) {
-  const old = find(items, id);
-  const { from, full, file, ...kept } = old;
-  const by = tailShift(items, old, old.t + song.d);
-  return shiftFrom(items, endOf(old), by).map((i) => (i.id === id ? { ...kept, ...song, t: old.t } : i));
-}
-
 // ── 다듬기와 자르기 ──
 
 export const fileOf = (song) => song.file ?? song.id;
@@ -170,14 +163,24 @@ export function splitSong(items, id, at, newId) {
 // b가 a에 붙어 있고 소리도 이어지는지. 나눈 채로 두면 끊지 않고 이어서 튼다
 export const isJoined = (a, b) => fileOf(a) === fileOf(b) && Math.abs(endOf(a) - b.t) < EPS && Math.abs(fileSecond(a, b.t) - fileSecond(b, b.t)) < EPS;
 
-// 다듬거나 나눈 노래의 없어진 파일을 다시 고른다. 같은 파일의 조각이 모두 새 파일(song)을 쓴다
-// 다듬지 않은 노래이거나 새 파일이 짧아서 조각이 모자라면 null
-export function relinkSong(items, id, song) {
+// 찾은 파일(seconds초)이 이 노래의 파일인지. 파일을 잘못 골랐다가 되돌리면 이름표는 같고 소리만 다르다
+// 같은 노래도 파일마다 길이가 조금 달라서 2초나 5%까지는 봐준다
+export function isRightFile(song, seconds) {
+  const wanted = song.full ?? secondsAt(song.d);
+  return Math.abs(wanted - seconds) <= Math.max(2, wanted * 0.05);
+}
+
+export const samePiece = (song) => (item) => isSong(item) && fileOf(item) === fileOf(song); // 같은 파일의 조각인지
+
+// 없어진 파일을 다시 골랐다. name과 d는 새 파일의 이름과 길이. 박자와 구간 이름표, 파일의 이름표(file)는 그대로다
+// 다듬거나 나눈 노래는 그 모양을 지키고, 새 파일이 조금 짧으면 끝만 줄인다. 조각이 안 남을 만큼 짧으면 null
+export function relinkSong(items, id, { name, d }) {
   const old = find(items, id);
-  const isPiece = (i) => isSong(i) && fileOf(i) === fileOf(old);
-  const full = secondsAt(song.d);
-  if (old.full === undefined || items.some((i) => isPiece(i) && fileSecond(i, endOf(i)) > full + 0.1)) return null;
-  return items.map((i) => (isPiece(i) ? { ...i, name: song.name, file: song.id, full } : i));
+  if (old.full === undefined) return shiftFrom(items, endOf(old), tailShift(items, old, old.t + d)).map((i) => (i.id === id ? { ...i, name, d } : i));
+  const isPiece = samePiece(old);
+  const full = secondsAt(d);
+  const fitted = items.map((i) => (isPiece(i) ? { ...i, name, full, d: Math.min(i.d, timeAtSecond(full - (i.from ?? 0))) } : i));
+  return fitted.some((i) => isPiece(i) && i.d < SHORTEST - EPS) ? null : fitted;
 }
 
 // ── 구간 이름표 ── song.marks: [{ at(파일의 몇 초), name }]. 파일의 시간이라서 노래를 옮기거나 다듬어도 제 소리에 붙어 있다

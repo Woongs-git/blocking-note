@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPdfText, isUnreadable, joinPages, markCuts, pageLines } from "../pdfText.js";
+import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../pdfText.js";
 
 // 글자 크기가 10인 조각. x, y는 종이 위의 자리이고 y는 위로 갈수록 크다
 const piece = (str, x, y, width = str.length * 10) => ({ str, width, height: 10, transform: [10, 0, 0, 10, x, y] });
@@ -88,4 +88,13 @@ test("끊긴 낱말인지 확실하지 않으면 줄을 그대로 둔다", () =>
 test("그려진 글자와 꺼낸 글자가 다르면 아무 줄도 끊긴 것으로 보지 않는다", () => {
   const pieces = [piece("안녕", 0, 700)];
   expect(markCuts(pieces, "반가워")).toEqual(pieces);
+});
+
+test("쪽마다 다른 장 제목은 남기고, 같은 제목이 되풀이되면 처음 것만 남긴다", () => {
+  expect(joinPages([["1장", "민수: 하나."], ["2장", "민수: 둘."], ["3장", "민수: 셋."]])).toBe("1장\n민수: 하나.\n2장\n민수: 둘.\n3장\n민수: 셋.");
+  expect(joinPages([["제1막", "민수: 하나."], ["제1막", "민수: 둘."], ["제2막", "민수: 셋."]])).toBe("제1막\n민수: 하나.\n민수: 둘.\n제2막\n민수: 셋.");
+});
+
+test("글자가 없는 쪽의 번호를 알려 준다", () => {
+  expect(emptyPages([["민수: 네"], [], ["", ""]], 5)).toEqual([6, 7]);
 });
