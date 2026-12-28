@@ -8,23 +8,27 @@ const EXAMPLES = { direction: "예: 창밖을 본다", cue: "예: 천둥소리" 
 
 // 대사 칸. 고른 사람이 곧 말하는 사람이다. 아무도 고르지 않았으면 noteKind(지문이나 음향·조명)로 적는다
 // 고치는 중에 다른 곳을 누르면 onSave로 글만 저장한다
-export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }) {
-  const [text, setText] = useState("");
+// draft.line: 넣지 않은 새 대사. 막대를 누르거나 화면이 새로 열려도 남는다
+export default function LineInput({ draft, owner, noteKind, editing, onSubmit, onSave }) {
+  const [text, setText] = useState(draft.line);
   const wasEditing = useRef(false);
-  const draft = useRef(""); // 새 대사를 적다가 막대를 누르면 여기에 잠깐 둔다
 
   // 대사 막대를 누르면 그 글이 나오고, 고치기가 풀리면 적던 글이 돌아온다
   useEffect(() => {
-    if (editing && !wasEditing.current) draft.current = text;
     if (editing) setText(editing.text);
-    else if (wasEditing.current) setText(draft.current);
+    else if (wasEditing.current) setText(draft.line);
     wasEditing.current = Boolean(editing);
   }, [editing?.id, editing?.text]);
 
   function submit() {
     if (!text.trim()) return;
     onSubmit(text.trim());
-    setText("");
+    change("");
+  }
+
+  function change(next) {
+    setText(next);
+    if (!editing) draft.line = next;
   }
 
   function saveEdited() {
@@ -46,7 +50,7 @@ export default function LineInput({ owner, noteKind, editing, onSubmit, onSave }
         placeholder={owner ? "입력 후 Enter" : `${EXAMPLES[noteKind]} (인물 선택 시 그 인물의 대사)`}
         value={text}
         data-saved={editing?.text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => change(e.target.value)}
         onBlur={saveEdited}
         onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }} // 한글을 조합하는 중
       />

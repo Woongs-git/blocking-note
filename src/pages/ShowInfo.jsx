@@ -89,8 +89,10 @@ export default function ShowInfo({ show, onSave, onClose }) {
         </fieldset>
 
         <p className="problem" role="alert">{problem}</p>
-        <button className="main">{show ? "저장하기" : "공연 만들기"}</button>{" "}
-        <button type="button" onClick={onClose}>취소</button>
+        <div className="answers">
+          <button type="button" onClick={onClose}>취소</button>
+          <button className="main">{show ? "저장하기" : "공연 만들기"}</button>
+        </div>
       </form>
     </Modal>
   );

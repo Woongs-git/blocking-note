@@ -2,8 +2,8 @@ import { KEYS } from "../common/keys.js";
 import IconButton from "../common/IconButton.jsx";
 import { GRID_SIZES } from "../model/stage/stage.js";
 
-// 무대 오른쪽 도구창의 보기 도구. 옮기기와 전체 보기는 확대했을 때만 나온다
-export function ViewTools({ grid, gridSize, onToggleGrid, onGridSize, backstage, onToggleBackstage, zoom, tool, onTool, onFull }) {
+// 무대 오른쪽 도구창의 보기 도구. 옮기기와 맞추기는 기본 화면에서 벗어났을 때만 나온다
+export function ViewTools({ grid, gridSize, onToggleGrid, onGridSize, backstage, onToggleBackstage, zoom, isHome, tool, onTool, onHome }) {
   return (
     <>
       <hr />
@@ -23,10 +23,10 @@ export function ViewTools({ grid, gridSize, onToggleGrid, onGridSize, backstage,
       )}
       <IconButton shape="backstage" name={backstage ? "백스테이지 숨기기" : "백스테이지 보기"} text="백스테이지" className={backstage ? "on" : undefined} onClick={onToggleBackstage} />
       <IconButton shape="magnify" name="끌어서 확대" hint={`두 손가락 벌리기, ${KEYS.command}+휠`} text="확대" aria-pressed={tool === "aim"} disabled={zoom >= 5 && tool !== "aim"} onClick={() => onTool("aim")} />
-      {zoom > 1 && (
+      {!isHome && (
         <>
-          <IconButton shape="hand" name="끌어서 무대 옮기기" hint="두 손가락으로 밀기, 휠 누른 채 끌기" text="옮기기" aria-pressed={tool === "hand"} onClick={() => onTool("hand")} />
-          <IconButton shape="whole" name="무대 전체 보기" text="전체" onClick={onFull} />
+          {zoom > 1 && <IconButton shape="hand" name="끌어서 무대 옮기기" hint="두 손가락으로 밀기, 휠 누른 채 끌기" text="옮기기" aria-pressed={tool === "hand"} onClick={() => onTool("hand")} />}
+          <IconButton shape="whole" name="무대를 화면에 맞추기" text="맞추기" onClick={onHome} />
         </>
       )}
     </>

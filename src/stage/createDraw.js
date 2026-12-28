@@ -10,6 +10,7 @@ const { insertAtLine, insertItems, replaceItems } = mixed;
 // 무대에 그린 길을 이동 막대로 만든다. stepping: 대사로 넘겨 와 있는지
 export function createDraw({ show, act, now, group, pickedItem, select, setPicked, say }, { changeItems, stepping, closeForm, namesOf, piecesText }) {
   const { stage } = show;
+  const picksNew = pickedItem?.type === "move"; // 이동을 고른 채 그렸으면 새 길로 바꿔 고른다. 안 그러면 Delete와 빠르기가 앞 사람의 이동에 먹힌다
 
   // offsets: 잡은 곳에서 얼마나 움직였는지 차례로 적은 것. pieceIds는 함께 움직이는 대도구들
   function draw(movers, offsets, pieceIds = []) {
@@ -71,7 +72,7 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
       const result = insertAtLine(act.items, old, fit(items, insertAtLine(act.items, old, items, at)), at);
       changeItems(() => ({ items: result, now: onLine ? at : at + base.d }));
       if (!onLine) setPicked(null);
-      else if (at > now) setPicked({ kind: "item", id: items[0].id });
+      else if (at > now || picksNew) setPicked({ kind: "item", id: items[0].id });
       say(`${name}: ${redraws ? "함께 가는 길 다시 그림" : at > now ? "앞 이동이 끝난 뒤 함께 출발" : "이 대사에서 함께 이동"}`);
     } else {
       changeItems((items) => insertItems(items, fit(added, insertItems(items, added, now).items), now));
@@ -110,8 +111,8 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     changeItems(() => ({ items, now: at }));
 
     const name = asGroup?.name ?? namesOf(movers);
+    if (at > now || picksNew) setPicked({ kind: "item", id: added[0].id }); // 이어서 또 그리면 이 길을 다시 그린다
     if (at > now) {
-      setPicked({ kind: "item", id: added[0].id }); // 이어서 또 그리면 이 길을 다시 그린다
       say(`${name}: 앞 이동이 끝난 뒤 출발`);
     } else if (old.length > 0) say(`${name}: 길 다시 그림`);
     else say(`${name}: 이 대사에서 이동. 함께 이동할 인물은 이어서 그리기`);

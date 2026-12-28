@@ -74,8 +74,10 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
         </div>
         {skipped.length > 0 && <p>숫자만 있는 {skipped.length}줄은 쪽 번호로 보고 제외함: {skipped.slice(0, 8).join(" / ")}{skipped.length > 8 && " …"}. 대사라면 앞에 이름 추가</p>}
         <p>잘못 나뉜 줄은 왼쪽 글에서 <b>이름: 대사</b> 형식으로 수정</p>
-        <button className="main" disabled={rows.length === 0}>{rows.length > 0 ? `${rows.length}줄 넣기` : "넣기"}</button>{" "}
-        <button type="button" onClick={onClose}>닫기</button>
+        <div className="answers">
+          <button type="button" onClick={onClose}>닫기</button>
+          <button className="main" disabled={rows.length === 0}>{rows.length > 0 ? `${rows.length}줄 넣기` : "넣기"}</button>
+        </div>
       </form>
     </Modal>
   );

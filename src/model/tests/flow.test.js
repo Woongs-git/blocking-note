@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { move, line, times, dance } from "./fixtures.js";
-import { insertItems, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, nextSpeed, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow/flow.js";
+import { insertItems, talkTime, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, nextSpeed, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow/flow.js";
 
 const add = (items, at, ...added) => {
   const result = insertItems(items, added.map(({ t, ...rest }) => rest), at);
@@ -249,4 +249,26 @@ test("막대가 천 개가 넘어도 금방 정리한다", () => {
   const start = performance.now();
   expect(items.reduce((rest, i) => removeItem(rest, i.id), items)).toEqual([]);
   expect(performance.now() - start).toBeLessThan(3000); // 고치기 전에는 7초가 넘었다
+});
+
+test("길을 그린 직후에 그 사람이 하는 대사는 걷기 시작할 때 시작한다", () => {
+  const before = [move("old", "a", 0, 2)];
+  const items = [...before, move("new", "a", 2, 3)];
+  expect(talkTime(before, items, ["a"], 5)).toBe(2);
+  expect(times(insertItems(items, [line("L", "a", 0, 2)], 2).items)).toEqual({ old: 0, new: 2, L: 2 }); // 이동을 밀지 않는다
+  expect(talkTime(before, items, ["b"], 5)).toBe(5); // 다른 사람의 대사
+  expect(talkTime(before, items, [], 5)).toBe(5); // 지문과 음향·조명
+  expect(talkTime(before, items, ["a"], 2)).toBe(2); // "지금"이 이미 출발하는 때다
+  expect(talkTime(before, items, ["a"], 1)).toBe(1); // "지금"을 앞으로 옮겼다
+});
+
+test("걷는 동안 하는 대사가 이미 있으면 그 뒤에 넣는다", () => {
+  const items = [move("m", "a", 0, 3), line("L", "a", 0, 2)];
+  expect(talkTime([items[1]], items, ["a"], 3)).toBe(3);
+});
+
+test("함께 말하는 사람들이 모두 함께 출발했을 때만 걸으면서 말한다", () => {
+  const items = [move("m1", "a", 0, 2), move("m2", "b", 0, 2)];
+  expect(talkTime([], items, ["a", "b"], 2)).toBe(0);
+  expect(talkTime([items[1]], items, ["a", "b"], 2)).toBe(2); // b는 방금 그린 길이 아니다
 });

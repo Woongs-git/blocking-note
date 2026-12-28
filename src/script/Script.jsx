@@ -1,22 +1,19 @@
 import IconButton from "../common/IconButton.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { EPS, membersOf, moversOf } from "../model/flow/flow.js";
-import { pathOf } from "../model/stage/act.js";
+import { EPS, membersOf } from "../model/flow/flow.js";
+import { routeText } from "../model/stage/act.js";
 import { isCommand } from "../model/common/keys.js";
 import { NOTE_KINDS } from "../model/flow/notes.js";
 import { NO_ROWS, pickRows, rowsBetween, scriptRows } from "../model/script/script.js";
-import { positionLabel } from "../model/stage/stage.js";
 
 // 대본 칸. 줄을 누르고 무대에 그리면 그 대사에서 움직인다
 export default function Script({ show, act, now, pickedItem, pickedItems, onPickRow, onPickRows, onPickMove, onAdd, onStartErase, onErase, onHide }) {
   const rows = useMemo(() => scriptRows(act.items), [act.items]);
   const ownerOf = (item) => show.groups.find((g) => g.id === item.groupId) ?? show.people.find((p) => p.id === item.personId) ?? act.setPieces.find((p) => p.id === item.pieceId);
 
-  // 어디서 어디로 가는지. 그룹은 사람마다 자리가 달라서 적지 않는다
   function whereTo(move) {
-    if (move.memberIds) return "이동";
-    const path = pathOf(act, move, moversOf(move)[0], show.stage);
-    return `${positionLabel(path[0], show.stage)} → ${positionLabel(path.at(-1), show.stage)}`;
+    const route = routeText(act, move, show.stage);
+    return route ? `${route.from} → ${route.to}` : "이동";
   }
 
   // 고른 대사가 있으면 그 줄, 없으면 "지금" 하고 있는 줄

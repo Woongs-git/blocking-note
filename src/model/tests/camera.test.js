@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FULL, fitView, moveView, rulerMarks, stageScale, viewSize, zoomAt, zoomToBox } from "../stage/camera.js";
+import { FULL, fitView, homeView, moveView, rulerMarks, stageScale, viewSize, zoomAt, zoomToBox } from "../stage/camera.js";
 
 const stage = { width: 12, depth: 8 }; // 1미터가 62.5칸, 전체 그림은 1280 x 650칸
 const spot = (view, x, y) => ({ x: x * 62.5 * view.zoom - view.x, y: 500 - y * 62.5 * view.zoom - view.y }); // 화면에서 보이는 자리
@@ -59,4 +59,22 @@ test("아주 작은 네모도 5배까지만 커지고, 이미 확대한 곳에�
   expect(zoomToBox(FULL, { x: 0, y: 200, width: 1, height: 1 }, stage).zoom).toBe(5);
   const twice = zoomAt(FULL, 2, { x: 640, y: 325 }, stage);
   expect(zoomToBox(twice, { x: twice.x, y: twice.y, width: 640, height: 325 }, stage).zoom).toBe(4);
+});
+
+test("기본 화면은 연기하는 무대가 칸 높이에 거의 꽉 찬다", () => {
+  const seen = { ...stage, depth: 10 }; // 백스테이지 2미터를 켰다. 1미터가 50칸, 높이 650칸
+  const home = homeView(stage, seen);
+  const y = (depth) => 500 - depth * 50 * home.zoom - home.y;
+  expect(home.zoom).toBeCloseTo(1.425);
+  expect(y(8)).toBeCloseTo(30); // 업 끝 위에는 글자 자리만
+  expect(y(0)).toBeCloseTo(600); // 다운 끝 아래에는 자의 자리만
+  expect(fitView(home, seen)).toEqual(home); // 무대를 벗어난 자리가 아니다
+  expect(zoomAt(home, 0.1, { x: 640, y: 325 }, seen)).toEqual(fitView(FULL, seen)); // 줄이면 백스테이지와 객석까지 보인다
+});
+
+test("넓은 무대는 양옆 윙이 잘리지 않을 만큼만 커진다", () => {
+  const wide = { width: 30, depth: 8 };
+  const home = homeView(wide, wide);
+  const half = 640 / (stageScale(wide) * home.zoom); // 가운데에서 화면 끝까지 몇 미터인지
+  expect(half).toBeCloseTo(17); // 무대 절반 15미터와 윙 2미터
 });

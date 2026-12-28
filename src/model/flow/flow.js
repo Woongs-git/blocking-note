@@ -76,6 +76,16 @@ export function insertItems(items, added, at) {
   return { items: result, now: endTogether(result, added.map((a) => a.id)) };
 }
 
+// 길을 그린 직후에 적은 대사가 시작할 때. 말하는 사람들(ids)이 방금 그린 길로 함께 출발했으면 출발하는 때, 아니면 "지금"
+// before: 길을 그리기 전의 막대들. 밀리기만 한 이동은 길(path)이 그대로라서 방금 그린 것과 구분된다
+export function talkTime(before, items, ids, now) {
+  const drawn = items.filter((i) => i.type === "move" && !before.some((b) => b.path === i.path));
+  const [first, ...rest] = ids.map((id) => drawn.find((i) => membersOf(i).includes(id))?.t);
+  if (first === undefined || first > now || rest.some((t) => t !== first)) return now;
+  const isTalking = items.some((i) => i.type === "line" && membersOf(i).some((id) => ids.includes(id)) && overlaps(i, first, now));
+  return isTalking ? now : first;
+}
+
 // 길이가 바뀐 막대로 갈아 끼우고, 뒤의 막대도 그만큼 옮긴다
 export function replaceItems(items, changed) {
   const ids = changed.map((c) => c.id);

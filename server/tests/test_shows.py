@@ -134,6 +134,21 @@ def test_rejects_wrong_shape(client):
     assert client.get("/api/shows").json() == []
 
 
+def test_too_deep_show_is_refused(client):
+    sign_in(client, "가")
+
+    def send(id, depth):
+        text = '{"show": {"id": "%s", "x": %s%s}, "base": 0}' % (id, "[" * depth, "]" * depth)
+        return client.put(f"/api/shows/{id}", content=text, headers={"Content-Type": "application/json"}).status_code
+
+    assert send("ok", 10) == 200
+    assert client.get("/api/shows/ok").status_code == 200
+    # 저장은 되는데 다시 꺼내지 못하면, 다른 컴퓨터가 그 뒤의 공연까지 받지 못한다
+    for depth in (500, 5_000, 100_000):
+        assert send("deep", depth) == 422
+    assert [show["id"] for show in client.get("/api/shows").json()] == ["ok"]
+
+
 def test_other_tab_changed_account(client):
     first = sign_in(client, "가")["id"]
     sign_in(client, "나")  # 쿠키는 나, 화면은 아직 가

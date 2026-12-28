@@ -4,3 +4,4 @@ dist
 server/.env
 .venv
 __pycache__
+server/music

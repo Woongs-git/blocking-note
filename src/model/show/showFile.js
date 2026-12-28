@@ -10,10 +10,16 @@ export const showFileText = (show) => JSON.stringify({ app: APP, version: VERSIO
 // 남이 준 파일에는 앱이 만들지 않는 값이 있을 수 있다. 화면이 멈추거나 다른 서버로 연결되지 않게 확인한다
 const LONGEST = 100_000; // 막대의 때와 길이. 하루쯤이다
 const isColor = (value) => /^#[\da-f]{6}$/i.test(value);
-const isSafe = ({ people, groups, acts }) =>
-  [...people, ...groups].every((one) => isColor(one.color)) &&
-  people.every(({ mark = "" }) => typeof mark === "string") &&
-  acts.flatMap((act) => act.items).every((i) => i.t <= LONGEST && i.d <= LONGEST && (i.groupId !== undefined || i.memberIds === undefined));
+const DEEPEST = 20; // 칸 속의 칸. 앱이 만드는 공연은 열 겹이 안 된다. 서버의 shows.py와 같은 값
+const isShallow = (value, left = DEEPEST) => typeof value !== "object" || value === null || (left > 0 && Object.values(value).every((v) => isShallow(v, left - 1)));
+const isSafe = (show) => {
+  const { people, groups, acts } = show;
+  return isShallow(show) &&
+    [...people, ...groups].every((one) => isColor(one.color)) &&
+    acts.flatMap((act) => act.setPieces).every(({ color }) => color === undefined || isColor(color)) && // 대도구에는 보통 색이 없다
+    people.every(({ mark = "" }) => typeof mark === "string") &&
+    acts.flatMap((act) => act.items).every((i) => i.t <= LONGEST && i.d <= LONGEST && (i.firstBeat === undefined || Number.isFinite(i.firstBeat)) && (i.groupId !== undefined || i.memberIds === undefined));
+};
 
 const update = (show) => fillSongs(fillKinds(show)); // 옛 모양이면 지금 모양으로 바꾼다
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { showWith } from "./fixtures.js";
-import { noteAccepted, noteAnswer, noteDropped, noteReceived, noteRemoved, noteSaved, noteRebased, noteSending, readSync, settle, syncBook, toReceive, toSend } from "../show/sync.js";
+import { noteAccepted, noteAnswer, noteDropped, noteOpened, noteReceived, noteRemoved, noteSaved, noteRebased, noteSending, readSync, isOutdated, saveState, settle, syncBook, toReceive, toSend } from "../show/sync.js";
 
 test("고친 공연만 보낸다", () => {
   const state = { a: { revision: 3, unsent: true }, b: { revision: 1, unsent: false } };
@@ -23,7 +23,7 @@ test("답을 못 받은 채 또 보내면 보낸 때를 모두 한 번씩 기억
   let state = noteSaved({}, "a");
   for (const at of [100, 100, 105]) state = noteSending(state, "a", at);
   expect(state.a.sent).toEqual([100, 105]);
-  expect(noteAccepted(state, "a", 1, 105).a).toEqual({ revision: 1, unsent: false, removed: false, sent: [] });
+  expect(noteAccepted(state, "a", 1, 105).a).toEqual({ revision: 1, unsent: false, removed: false, sent: [], accepted: 105 });
 });
 
 test("서버에 올린 적 없는 공연을 지우면 보낼 것이 없다", () => {
@@ -68,7 +68,7 @@ test("409여도 서버의 것이 내가 보낸 것이면 번호만 맞추고 이
 });
 
 test("보낸 기록을 잃었어도 서버의 것이 지금 것과 같으면 번호만 맞춘다", () => {
-  expect(noteAnswer(noteSending({}, "a", 100), put, conflict(100), 100)).toEqual({ state: { a: { revision: 4, unsent: false, removed: false, sent: [] } }, refused: null });
+  expect(noteAnswer(noteSending({}, "a", 100), put, conflict(100), 100)).toEqual({ state: { a: { revision: 4, unsent: false, removed: false, sent: [], accepted: 100 } }, refused: null });
 });
 
 test("다른 컴퓨터에서 고친 것이면 아무것도 바꾸지 않고 못 보낸 것으로 둔다", () => {
@@ -196,4 +196,82 @@ test("서버의 것을 읽을 수 없으면 아무것도 바꾸지 않는다", (
   const unreadable = { ...server, show: { ...theirs, acts: "새 버전의 모양" } };
   expect(settle({ mine, server: unreadable, id: "new", titles: [] })).toEqual({ do: "wait" });
   expect(settle({ mine: undefined, server: unreadable, id: "new", titles: [] })).toEqual({ do: "wait" });
+});
+
+test("저장 버튼은 서버까지 간 다음에만 저장됨이라고 한다", () => {
+  const fine = { unsaved: false, unsent: false, stuck: false };
+  expect(saveState(fine)).toBe("saved");
+  expect(saveState({ ...fine, unsent: true })).toBe("sending");
+  expect(saveState({ ...fine, unsent: true, stuck: true })).toBe("local"); // 서버가 꺼졌거나 받지 않았다
+  expect(saveState({ ...fine, stuck: true })).toBe("saved"); // 다른 공연을 못 보낸 것이다
+  expect(saveState({ unsaved: true, unsent: true, stuck: true })).toBe("failed"); // 브라우저에도 적지 못했다
+});
+
+// ── 브라우저에 자리가 없어서, 서버만 새 내용(200)을 받고 이 컴퓨터에는 옛 내용(100)이 남은 채로 닫았다 ──
+const onlyServerHas200 = noteAccepted(noteSending({ a: { revision: 4, unsent: true, removed: false, sent: [] } }, "a", 200), "a", 5, 200);
+
+test("이 컴퓨터의 것이 옛것이면 다시 열 때 서버의 것을 받는다", () => {
+  const opened = noteOpened(onlyServerHas200, "a", 100);
+  expect(toSend(opened, ["a"])).toEqual([]);
+  expect(toReceive(opened, remote, ["a"]).get).toEqual(["a"]);
+  expect(saveState({ unsaved: false, unsent: false, stuck: false, behind: opened.a.revision === 0 })).toBe("behind"); // 받기 전에는 저장됨이라고 하지 않는다
+});
+
+test("옛것을 고쳤어도 서버의 새 내용을 덮지 않는다", () => {
+  const edited = noteSaved(noteOpened(onlyServerHas200, "a", 100), "a"); // 받기 전에 고쳤다
+  expect(toSend(edited, ["a"])[0].base).toBe(0); // 서버의 번호와 달라서 409가 온다
+  expect(noteAnswer(noteSending(edited, "a", 300), put, conflict(200), 300).refused).toBe("conflict"); // 둘 다 남긴다
+
+  const alsoUnsent = noteOpened(noteSaved(onlyServerHas200, "a"), "a", 100); // 그 뒤에 또 고친 것은 아무 데도 못 적었다
+  expect(toSend(alsoUnsent, ["a"])[0].base).toBe(0);
+
+  const noAnswer = noteOpened(noteSending({ a: { revision: 4, unsent: true, removed: false, sent: [] } }, "a", 200), "a", 100); // 보냈는데 답을 못 받았다
+  expect(noteAnswer(noteSending(noAnswer, "a", 300), put, conflict(200), 300).refused).toBe("conflict");
+});
+
+test("이 컴퓨터의 것이 맞으면 열 때 아무것도 바꾸지 않는다", () => {
+  const edited = noteSaved(onlyServerHas200, "a");
+  const received = noteReceived(onlyServerHas200, "a", 6);
+  expect(noteOpened(onlyServerHas200, "a", 200)).toBe(onlyServerHas200);
+  expect(noteOpened(edited, "a", 300)).toBe(edited);
+  expect(noteOpened(received, "a", 150)).toBe(received); // 다른 컴퓨터의 시계는 다를 수 있다
+  expect(noteOpened({}, "a", 100)).toEqual({});
+});
+
+test("이 컴퓨터의 것이 더 새것인데 못 보낸 표시가 없으면, 서버의 것으로 덮지 않고 둘 다 남긴다", () => {
+  const opened = noteOpened(onlyServerHas200, "a", 300); // 자리가 없어서 공연만 적히고 "못 보냄"은 적히지 않았다
+  expect(toReceive(opened, remote, ["a"]).get).toEqual([]);
+  expect(toSend(opened, ["a"])).toEqual([{ id: "a", kind: "put", base: 0 }]);
+  expect(noteAnswer(noteSending(opened, "a", 300), put, conflict(200), 300).refused).toBe("conflict");
+});
+
+test("옛것을 보고 있던 탭에서 고치면 서버의 새 내용을 덮지 않는다", () => {
+  expect(toSend(noteSaved(onlyServerHas200, "a", 100), ["a"])[0].base).toBe(0);
+  expect(toSend(noteSaved(onlyServerHas200, "a", 200), ["a"])[0].base).toBe(5); // 새것을 보고 고쳤으면 그대로 보낸다
+  const twiceEdited = noteSaved(noteSaved(onlyServerHas200, "a", 100), "a", 300);
+  expect(toSend(twiceEdited, ["a"])[0].base).toBe(0); // 이어서 고쳐도 마찬가지다
+});
+
+test("다른 탭이 고친 표시를 보고, 옛것을 든 탭이 대신 보내지 않는다", () => {
+  const edited = noteSaved(onlyServerHas200, "a", 200);
+  expect(isOutdated(edited, "a", 100)).toBe(true);
+  expect(isOutdated(edited, "a", 300)).toBe(false);
+  expect(isOutdated(noteOpened(onlyServerHas200, "a", 100), "a", 100)).toBe(false); // 번호가 0이면 보내도 409가 와서 덮지 않는다
+  expect(isOutdated({}, "a", 100)).toBe(false);
+});
+
+test("옛것인 줄 알고 번호를 0으로 내린 공연도 지우면 서버에 알린다", () => {
+  const removed = noteRemoved(noteOpened(onlyServerHas200, "a", 100), "a");
+  expect(toSend(removed, [])).toEqual([{ id: "a", kind: "delete", base: 0 }]);
+  const answer = noteAnswer(removed, { id: "a", kind: "delete" }, conflict(200));
+  expect(answer.refused).toBe("conflict"); // 못 본 새 내용이 있으니 한 번은 되살려서 보여 준다
+  const again = noteRemoved(noteReceived(answer.state, "a", 5), "a");
+  expect(toSend(again, [])).toEqual([{ id: "a", kind: "delete", base: 5 }]);
+});
+
+test("다른 컴퓨터에서 지운 공연을 다시 올리기로 하면, 옛것이라며 멈추지 않고 보낸다", () => {
+  const edited = noteSaved(noteOpened(noteSaved(onlyServerHas200, "a"), "a", 100), "a");
+  const rebased = noteRebased(edited, "a", 12);
+  expect(isOutdated(rebased, "a", 100)).toBe(false);
+  expect(toSend(rebased, ["a"])).toEqual([{ id: "a", kind: "put", base: 12 }]);
 });

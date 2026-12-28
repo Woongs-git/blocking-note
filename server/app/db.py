@@ -42,6 +42,17 @@ shows = Table(
     Column("deleted_at", DateTime),
 )
 
+# 음악 파일의 장부. 파일은 MUSIC_DIR/<user_id>/<id>에 있다
+music = Table(
+    "music",
+    metadata,
+    Column("user_id", ForeignKey("users.id"), primary_key=True),
+    Column("id", exact(36), primary_key=True),
+    Column("size", Integer, nullable=False),
+    Column("created_at", DateTime, nullable=False),
+    Column("unused_at", DateTime),  # 아무 공연도 쓰지 않게 된 때
+)
+
 
 def make_engine(url: str) -> Engine:
     # pool_pre_ping: MySQL을 껐다 켜도 끊긴 연결을 새로 잇는다

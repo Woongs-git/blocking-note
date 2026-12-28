@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { api } from "../common/api.js";
 import Modal from "../common/Modal.jsx";
 import { timeAtSecond } from "../model/flow/flow.js";
 import { fileOf } from "../model/music/songs.js";
-import { musicLength, readMusic, saveMusic } from "./musicStore.js";
+import { canReuse } from "../model/music/upload.js";
+import { musicIds, musicLength, saveMusic } from "./musicStore.js";
+
+// 그 순간 서버에 있는 음악들의 이름표. 물어보지 못했으면 null
+const idsOnServer = (userId) => api.listMusic(userId).then(({ status, data }) => (status === 200 ? data : null), () => null);
 
 // 노래를 넣는 창. song이 있으면 파일이 없어진 그 노래의 파일을 다시 고른다. fits(길이): 그 노래에 맞는 파일인지
-// 파일은 이 브라우저에만 저장된다
+// 파일은 먼저 이 브라우저에 저장하고, 서버에는 useMusicUpload.js가 올린다
 // hasLines: 넣을 자리 뒤에 대사나 지문이 있는지
-export default function MusicDialog({ song, fits, hasLines, onChoose, onClose }) {
+export default function MusicDialog({ userId, song, fits, hasLines, onChoose, onClose }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [push, setPush] = useState(true); // 뒤의 대사를 노래가 끝난 뒤로 보낼지
@@ -35,9 +40,8 @@ export default function MusicDialog({ song, fits, hasLines, onChoose, onClose })
         setMessage("원래 음악보다 짧은 파일. 같은 음악의 파일 선택");
         return setBusy(false);
       }
-      // 다시 고르면 같은 이름표로 넣는다. 다른 컴퓨터의 같은 파일과 끊어지지 않게
-      // 그 이름표에 이미 파일이 있으면 새 이름표를 쓴다. 불러온 공연과 이름표가 같은 다른 공연의 음악을 덮지 않게
-      const id = song && !(await readMusic(fileOf(song))) ? fileOf(song) : crypto.randomUUID();
+      const isFree = song && canReuse(fileOf(song), await musicIds(), await idsOnServer(userId));
+      const id = isFree ? fileOf(song) : crypto.randomUUID();
       await saveMusic(id, file);
       if (!open.current) return;
       const name = file.name.normalize("NFC").replace(/\.[^.]+$/, ""); // 맥의 한글 파일 이름은 자음과 모음이 나뉘어 있다
@@ -51,8 +55,8 @@ export default function MusicDialog({ song, fits, hasLines, onChoose, onClose })
   }
 
   return (
-    <Modal title={song ? "음악 파일 다시 고르기" : "음악 넣기"} className="music" onClose={onClose}>
-      {song ? <p><b>{song.name}</b><br />이 브라우저에 음악 파일 없음. 다시 선택</p>
+    <Modal title={song ? "음악 파일 고르기" : "음악 넣기"} className="music" onClose={onClose}>
+      {song ? <p><b>{song.name}</b><br />이 컴퓨터와 서버에 음악 파일 없음. 음악 파일 선택</p>
         : <p>시작 위치: 막대 칸의 ‘지금’. 한 장에 여러 곡 추가 가능. 음악 구간의 막대는 음악의 그 순간에 고정됨</p>}
       {!song && hasLines && (
         <label className="check">
@@ -65,7 +69,7 @@ export default function MusicDialog({ song, fits, hasLines, onChoose, onClose })
           <input type="file" accept="audio/*,.mp3,.m4a,.wav" disabled={busy} onChange={choose} />
         </label>
       </div>
-      <p className="note" role="status">{message || "파일은 이 브라우저에만 저장됨. 인터넷에 올라가지 않음"}</p>
+      <p className="note" role="status">{message || "서버에 저절로 저장됨. 내 계정에서만 들을 수 있음"}</p>
     </Modal>
   );
 }

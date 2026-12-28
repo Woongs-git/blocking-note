@@ -15,9 +15,11 @@ export default function MembersDialog({ group, people, onSubmit, onClose }) {
           </label>
         ))}
       </div>
-      <button className="main" disabled={ids.length < 2} onClick={() => { onSubmit(ids); onClose(); }}>저장하기</button>{" "}
-      <button onClick={onClose}>취소</button>
-      {ids.length < 2 && <span className="problem"> 두 명 이상 선택</span>}
+      <div className="answers">
+        {ids.length < 2 && <span className="bad">두 명 이상 선택</span>}
+        <button onClick={onClose}>취소</button>
+        <button className="main" disabled={ids.length < 2} onClick={() => { onSubmit(ids); onClose(); }}>저장하기</button>
+      </div>
     </Modal>
   );
 }

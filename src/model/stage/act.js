@@ -1,7 +1,7 @@
 // 한 장에서, 어떤 순간에 누가(대도구도) 어디에 있는지 계산한다
 import { EPS, endOf, moversOf } from "../flow/flow.js";
 import { backstageRoute, displayPath, isBackstage, pointAlong } from "./path.js";
-import { clampPoint } from "./stage.js";
+import { clampPoint, positionLabel } from "./stage.js";
 
 // 장을 시작할 때 있는 자리. id는 배역이나 대도구의 이름표
 const startOf = (act, id) => act.starts[id] ?? act.setPieces.find((p) => p.id === id);
@@ -46,6 +46,13 @@ export function pathOf(act, item, personId, stage) {
   if (walks[at]?.move === item) return walks[at].path;
   const before = at === -1 ? walks.at(-1) : walks[at - 1];
   return walkFrom(before?.path.at(-1) ?? startOf(act, personId), item, stage);
+}
+
+// 이동이 어디서 어디로 가는지 { from, to }. 그룹은 사람마다 자리가 달라서 null
+export function routeText(act, move, stage) {
+  if (move.memberIds) return null;
+  const path = pathOf(act, move, moversOf(move)[0], stage);
+  return { from: positionLabel(path[0], stage), to: positionLabel(path.at(-1), stage) };
 }
 
 export function positionAt(act, personId, t, stage) {

@@ -14,8 +14,8 @@ from sqlalchemy.dialects.mysql import insert as mysql_insert
 from app.db import now_utc, sessions, users
 
 COOKIE = "blocking_note_session"
-SESSION_LIFE = timedelta(days=90)
-RENEW_BELOW = timedelta(days=89)
+SESSION_LIFE = timedelta(days=30)
+RENEW_BELOW = timedelta(days=29)
 
 router = APIRouter(prefix="/api")
 test_router = APIRouter(prefix="/api")  # 시험용 로그인을 켰을 때만 앱에 붙인다
@@ -69,14 +69,21 @@ def set_session_cookie(request: Request, response: Response, token: str) -> None
     )
 
 
-def current_session(request: Request) -> Row:
+def current_session(request: Request, response: Response) -> Row:
     token = request.cookies.get(COOKIE, "")
-    with request.app.state.engine.connect() as conn:
+    now = now_utc()
+    with request.app.state.engine.begin() as conn:
         row = conn.execute(
-            select(sessions).where(sessions.c.token_hash == hash_token(token), sessions.c.expires_at > now_utc())
+            select(sessions).where(sessions.c.token_hash == hash_token(token), sessions.c.expires_at > now)
         ).one_or_none()
-    if row is None:
-        raise HTTPException(401)
+        if row is None:
+            raise HTTPException(401)
+        # 하루에 한 번만 늘린다. 계속 쓰는 사람은 로그인이 풀리지 않는다
+        if row.expires_at < now + RENEW_BELOW:
+            conn.execute(
+                update(sessions).where(sessions.c.token_hash == row.token_hash).values(expires_at=now + SESSION_LIFE)
+            )
+            set_session_cookie(request, response, token)
     return row
 
 
@@ -85,17 +92,10 @@ def current_user(session: Annotated[Row, Depends(current_session)]) -> int:
 
 
 @router.get("/me")
-def me(request: Request, response: Response, session: Annotated[Row, Depends(current_session)]) -> User:
-    now = now_utc()
-    with request.app.state.engine.begin() as conn:
-        name = conn.execute(select(users.c.name).where(users.c.id == session.user_id)).scalar_one()
-        # 하루에 한 번만 늘린다. 계속 쓰는 사람은 로그인이 풀리지 않는다
-        if session.expires_at < now + RENEW_BELOW:
-            conn.execute(
-                update(sessions).where(sessions.c.token_hash == session.token_hash).values(expires_at=now + SESSION_LIFE)
-            )
-            set_session_cookie(request, response, request.cookies[COOKIE])
-    return User(id=session.user_id, name=name)
+def me(request: Request, user_id: Annotated[int, Depends(current_user)]) -> User:
+    with request.app.state.engine.connect() as conn:
+        name = conn.execute(select(users.c.name).where(users.c.id == user_id)).scalar_one()
+    return User(id=user_id, name=name)
 
 
 @router.post("/logout")

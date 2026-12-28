@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from app import login, shows
+from app import login, music, shows
 from app.db import make_engine, metadata
 from app.settings import Settings, load_settings
 
@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None, dist: Path = DIST) -> FastAPI:
     app.state.engine = engine
     app.include_router(login.router)
     app.include_router(shows.router)
+    app.include_router(music.router)
     if settings.test_login:
         app.include_router(login.test_router)
     if dist.is_dir():

@@ -13,6 +13,8 @@ import IconButton from "../common/IconButton.jsx";
 import Player from "../flow/Player.jsx";
 import Script from "../script/Script.jsx";
 import ScriptDialog from "../script/ScriptDialog.jsx";
+import FileMenu from "./FileMenu.jsx";
+import SaveMenu from "./SaveMenu.jsx";
 import ShowInfo from "./ShowInfo.jsx";
 import SidePanel from "../common/SidePanel.jsx";
 import Stage from "../stage/Stage.jsx";
@@ -20,9 +22,9 @@ import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
 import { settings } from "../common/browserStorage.js";
 import { pathOf, positionAt } from "../model/stage/act.js";
-import { EPS, lineLength, membersOf, moveItems, nextSpeed, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow/flow.js";
+import { EPS, lineLength, membersOf, moveItems, nextSpeed, sameWords, speedText, stopAfter, stopBefore, talkTime, totalOf } from "../model/flow/flow.js";
 import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/flow/panel.js";
-import { isSong, linesAfter, mixed, songNear } from "../model/music/songs.js";
+import { fileOf, isSong, linesAfter, mixed, songNear } from "../model/music/songs.js";
 import { NOTE_KINDS, moveNote } from "../model/flow/notes.js";
 import { isBehind, moveLength, PACES } from "../model/stage/path.js";
 import { insertScript, removeRows } from "../model/script/script.js";
@@ -39,6 +41,8 @@ import { createSongActions } from "../music/createSongActions.js";
 import { useEditor } from "./useEditor.js";
 import { KEYS } from "../common/keys.js";
 import { useSwitch } from "../common/useSwitch.js";
+import { NOT_SHOW_FILE, download, pickedShow } from "./showFiles.js";
+import { usePresenting } from "./usePresenting.js";
 import { useShortcuts } from "./useShortcuts.js";
 import { useMetronome } from "../music/useMetronome.js";
 import { useMusic } from "../music/useMusic.js";
@@ -60,17 +64,17 @@ const countOf = (items, type) => items.filter((i) => i.type === type).length;
 // 막대를 넣고 고치고 옮기는 방법. 노래가 나오는 동안에는 다른 막대가 밀리지 않는다
 const { insertItems, moveItem, removeItem, replaceItems, resizeItem } = mixed;
 
-export default function ShowPage({ show: opened, onSave, onLeave }) {
+export default function ShowPage({ userId, show: opened, draft, shows, saved, onSave, onSaveNow, onOpenNew, onLeave }) {
   const editor = useEditor(opened, onSave);
   const { show, act, actIndex, now, total, selected, joined, select, group, picked, setPicked, pickedItem, pickedPiece, pickedSong, pickedItems, change, say } = editor;
   const { stage } = show;
   const [muted, toggleMuted] = useSwitch(MUTED_KEY, false); // 음악 소리만 껐는지
   const [metronome, toggleMetronome] = useSwitch(METRONOME_KEY); // 음악과 함께 메트로놈이 울리는지
   const [beatOpen, setBeatOpen] = useState(false); // 박자를 적는 칸을 펼쳤는지. 메트로놈을 켜고 끄는 것과는 따로다
-  const music = useMusic(act.items.filter(isSong), muted);
+  const music = useMusic(userId, act.items.filter(isSong), muted);
 
   const [dialog, setDialog] = useState(show.people.length === 0 ? "names" : null); // 묻는 창 { people, name } | "deleteAct" | "names" | "info" | "members" | "script" | "music" | { songId }
-  const scriptDraft = useRef(null); // 대본 넣기 창에 적다 만 글. 창을 닫았다 열어도 남아 있다
+  const scriptDraft = draft.script; // 대본 넣기 창에 적다 만 글. 창을 닫았다 열어도 남아 있다
   const [form, setForm] = useState(null); // 이름 칸이 열려 있으면 무엇의 이름인지 { kind, id 또는 ids }. 고른 것이 바뀌어도 처음 연 대상을 고친다
   const [writing, setWriting] = useState("cue"); // 아무도 고르지 않고 적으면 무엇이 되는지. "direction"(지문) | "cue"(음향·조명)
   const [dragText, setDragText] = useState(null); // 끄는 동안 보여 줄 "민수 → 하수 8 · 업 4"
@@ -249,7 +253,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     settle();
     holdItem(item);
     editor.goToItem(item.id);
-    say(item.type === "move" ? `${describe(item)} / Delete: 삭제` : "글 수정 가능 / 다른 인물 선택: 동시에 말하기, 이동 / Delete: 삭제");
+    say(item.type === "move" ? `${describe(item)}${item.pieceId ? "" : " / 인물 끌기: 길 다시 그리기"} / Delete: 삭제` : "글 수정 가능 / 다른 인물 선택: 동시에 말하기, 이동 / Delete: 삭제");
   }
 
   // 여러 막대를 함께 잡는다. 함께 끌거나 Shift+←, →로 옮기고, Delete로 지운다
@@ -262,7 +266,18 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   }
 
   // ── 동선 ──
-  const draw = createDraw(editor, { changeItems, stepping, closeForm: () => setForm(null), namesOf, piecesText });
+  // 방금 길을 그렸으면 { before: 그리기 전의 막대들, show }. 그 뒤에 무엇이든 고치면 풀린다
+  const drawn = useRef(null);
+  const drawnBefore = useRef(null);
+  useEffect(() => {
+    drawn.current = drawnBefore.current && { before: drawnBefore.current, show };
+    drawnBefore.current = null;
+  }, [show]);
+  function changeByDrawing(fn) {
+    drawnBefore.current = act.items;
+    changeItems(fn);
+  }
+  const draw = createDraw(editor, { changeItems: changeByDrawing, stepping, closeForm: () => setForm(null), namesOf, piecesText });
 
   function clickFloor(point) {
     if (pushing) {
@@ -342,8 +357,10 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     } else {
       const owners = group ? [{ groupId: group.id, memberIds: group.memberIds }] : selected.length ? selected.map((personId) => ({ personId })) : [{ personId: null, kind: writing }];
       const added = owners.map((owner) => ({ id: newId(), type: "line", ...owner, d: owner.kind ? Math.min(5, lineLength(text)) : lineLength(text), text }));
-      changeItems((items) => insertItems(items, added, now));
-      say(selected.length > 1 ? "함께 말하는 대사 추가함" : "추가함. 동시에 말하기, 이동: 막대 선택 후 다른 인물 선택");
+      const start = drawn.current?.show === show && !stepping ? talkTime(drawn.current.before, act.items, selected, now) : now;
+      changeItems((items) => insertItems(items, added, start));
+      if (start < now) say("걸으면서 말하는 대사 추가함. 걸은 뒤에 말하기: 막대를 뒤로 끌기");
+      else say(selected.length > 1 ? "함께 말하는 대사 추가함" : "추가함. 동시에 말하기, 이동: 막대 선택 후 다른 인물 선택");
     }
     setPicked(null);
   }
@@ -492,11 +509,11 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const laneWidth = () => window.innerWidth - 130; // 130은 이름 칸과 여백
   const wholeUnit = (items) => fitUnit(totalOf(items), laneWidth()); // 장 전체가 보이는 막대 길이
   const fitTo = (items) => setFlowSize((size) => ({ ...size, unit: unitFor(size.unit, totalOf(items), laneWidth()) }));
-  // 파일이 없어져서 다시 고르는 노래
+  // 서버에도 파일이 없어서 다시 고르는 노래
   const openedSong = dialog?.songId ? act.items.find((i) => i.id === dialog.songId) : null;
   const metronomeSong = beatOpen ? songNear(act.items, now) : null; // 박자 칸에 나오는 노래. 음악이 없는 장에는 없다
   const songActions = createSongActions(editor, { changeItems, changeShow, settle, music, openedSong, metronomeSong, setFlowSize, wholeUnit });
-  const openSong = (song) => openDialog({ songId: song.id });
+  const openSong = (song) => (music.sounds[song.id]?.status === "unreached" ? music.reload(fileOf(song)) : openDialog({ songId: song.id }));
 
   // ── 장 ──
   function goToAct(index) {
@@ -535,6 +552,19 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     say("되돌림");
   }
 
+  // ── 무대만 보기 ──
+  const { presenting, start: startPresenting, stop: stopPresenting } = usePresenting();
+  function togglePresent() {
+    if (presenting) return stopPresenting();
+    cancelPick(); // 고른 표시가 무대에 남지 않게
+    startPresenting();
+  }
+
+  function saveNow() {
+    onSaveNow();
+    if (draft.line.trim()) say("저장함. 적던 대사는 아직 넣지 않음. 대사 칸에서 Enter: 넣기");
+  }
+
   // ── 단축키 ──
   function deleteChosen() {
     if (canDeletePeople) askRemove();
@@ -546,11 +576,13 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
 
   useShortcuts({
     off: Boolean(dialog),
-    canCancel: somethingPicked,
+    viewOnly: presenting,
+    canCancel: presenting || somethingPicked,
     canNudgeStarts: selected.length > 0,
     canNudgeItem: Boolean(pickedItem) || pickedItems.length > 0,
     onUndo: goBack,
-    onCancel: cancelPick,
+    onSave: saveNow,
+    onCancel: presenting ? stopPresenting : cancelPick,
     onNudgeStarts: nudgeStarts,
     onNudgeItem: nudgeItem,
     onDelete: deleteChosen,
@@ -572,12 +604,26 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     group && { shape: "pencil", label: "이름 바꾸기", name: "그룹 이름 바꾸기", run: () => setForm({ kind: "renameGroup", id: group.id }) },
     group && { shape: "group", label: "구성원 바꾸기", run: () => openDialog("members") },
     group && { shape: "cut", label: "그룹 풀기", run: dissolveGroup },
-    selected.length > 0 && { shape: "trash", label: "삭제", name: `${selectedName} 삭제`, keys: canDeletePeople ? "Delete" : undefined, danger: true, run: () => askRemove() },
+    // Delete 키와 같은 것을 지운다. 막대를 골랐으면 배역이 아니라 막대다
+    pickedItem && !canDeletePeople
+      ? { shape: "trash", label: pickedItem.type === "move" ? "이동 삭제" : "글 삭제", keys: "Delete", danger: true, run: deletePicked }
+      : selected.length > 0 && { shape: "trash", label: "배역 삭제", name: `${selectedName} 삭제`, keys: canDeletePeople ? "Delete" : undefined, danger: true, run: () => askRemove() },
   ].filter(Boolean);
 
   // 장이 많아 색인표가 넘쳐도 보고 있는 장은 보이게
   const actTabs = useRef(null);
   useEffect(() => { actTabs.current.children[actIndex]?.scrollIntoView({ block: "nearest" }); }, [actIndex]);
+
+  function exportFile() {
+    download(show);
+    say("공연을 파일로 내보냄. 음악 소리 제외");
+  }
+
+  async function importFile(input) {
+    const show = await pickedShow(input, shows);
+    if (show) onOpenNew(show);
+    else if (show === null) say(NOT_SHOW_FILE);
+  }
 
   // 마우스로 누른 버튼에는 커서를 남기지 않는다. 남으면 스페이스가 재생 대신 그 버튼을 또 누른다
   function leaveButton(e) {
@@ -585,12 +631,14 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   }
 
   return (
-    <main className="show-page" onClickCapture={leaveButton}>
+    <main className={presenting ? "show-page presenting" : "show-page"} onClickCapture={leaveButton}>
       <header className="bar">
         <IconButton shape="back" name="공연 목록" className="quiet" onClick={onLeave} />
         <TitleInput title={show.title} onSave={(title) => changeShow((s) => ({ ...s, title }))} />
         <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => openDialog("info")} />
         <span className="space" />
+        <SaveMenu {...saved} onSave={saveNow} />
+        <FileMenu onExport={exportFile} onImport={importFile} />
         <ThemeButton />
         <IconButton shape="undo" name="되돌리기" keys={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
       </header>
@@ -689,7 +737,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
             onCancel={cancelPick}
             onCloseForm={() => setForm(null)}
           />}
-          <p className="guide" aria-live="polite">{dragText ?? (editor.message || guide)}</p>
+          <p className={editor.message === NOT_SHOW_FILE && !dragText ? "guide bad" : "guide"} aria-live="polite">{dragText ?? (editor.message || guide)}</p>
         </Stage>
       </div>
 
@@ -708,7 +756,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       )}
       {/* 접어도 지우지 않고 감추기만 한다. 적다 만 글이 남아 있게 */}
       <div className="writing" hidden={flowSize.hidden || flowSize.folded}>
-        <LineInput owner={lineOwner} noteKind={editingLine?.kind ?? writing} editing={editingLine} onSubmit={submitLine} onSave={saveLine} />
+        <LineInput draft={draft} owner={lineOwner} noteKind={editingLine?.kind ?? writing} editing={editingLine} onSubmit={submitLine} onSave={saveLine} />
         {pickedMoves.length > 0 && <PaceSelect moves={pickedMoves} onChange={changePace} />}
         {pickedItem?.type === "move" && (
           <MemoInput
@@ -774,6 +822,8 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
         onFit={() => setFlowSize({ ...flowSize, unit: wholeUnit(act.items) })}
         flowHidden={flowSize.hidden}
         onToggleFlow={() => setFlowSize({ ...flowSize, hidden: !flowSize.hidden })}
+        presenting={presenting}
+        onPresent={togglePresent}
       />
 
       {dialog === "deleteAct" && (
@@ -789,6 +839,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       {dialog === "info" && <ShowInfo show={show} onSave={saveInfo} onClose={() => setDialog(null)} />}
       {(dialog === "music" || openedSong) && (
         <MusicDialog
+          userId={userId}
           song={openedSong}
           fits={songActions.fits}
           hasLines={linesAfter(act.items, now)}

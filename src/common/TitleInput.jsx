@@ -25,6 +25,7 @@ export default function TitleInput({ title, autoFocus = false, onSave, onDone })
     <input
       key={title}
       className="title"
+      title={title} // 길어서 잘린 제목도 마우스를 올리면 다 보이게
       aria-label="공연 제목"
       autoComplete="off"
       defaultValue={title}

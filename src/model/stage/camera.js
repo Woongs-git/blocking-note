@@ -4,7 +4,7 @@ import { clamp, wingsOf } from "./stage.js";
 
 const FLOOR = 500; // 다운 끝의 y
 const MAX_ZOOM = 5;
-export const FULL = { zoom: 1, x: 0, y: 0 }; // 무대 전체. 자리는 fitView가 맞춘다
+export const FULL = { zoom: 1, x: 0, y: 0 }; // 백스테이지와 객석까지 전부. 자리는 fitView가 맞춘다
 
 // 센터가 늘 한가운데 오도록 양옆을 넓은 쪽 윙만큼 비워 둔다
 const sideOf = (stage) => stage.width / 2 + Math.max(...Object.values(wingsOf(stage)));
@@ -22,6 +22,16 @@ export function fitView(view, stage) {
   const side = 640 + sideOf(stage) * scale * (zoom - 1);
   const top = FLOOR - stage.depth * scale * zoom - 70;
   return { zoom, x: clamp(view.x, -side, side - width), y: clamp(view.y, top, FLOOR + 80 - height) };
+}
+
+// 기본 화면. 연기하는 무대(stage)가 꽉 차고 양옆 윙까지 보인다. seen: 백스테이지까지 넣은 크기
+const ABOVE = 30; // 업 끝 위의 글자 자리
+const BELOW = 50; // 다운 끝 아래의 글자와 자의 자리
+export function homeView(stage, seen) {
+  const { width, height } = viewSize(seen);
+  const scale = stageScale(seen);
+  const zoom = Math.min((height - ABOVE - BELOW) / (stage.depth * scale), width / (sideOf(stage) * 2 * scale));
+  return fitView({ zoom, x: -width / 2, y: FLOOR + BELOW - height }, seen);
 }
 
 // at(보이는 범위 안의 자리)에 있는 것이 그대로 있게 확대한다

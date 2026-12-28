@@ -7,7 +7,7 @@ import { ViewTools } from "./StageZoom.jsx";
 import { pathOf, positionAt } from "../model/stage/act.js";
 import { KEYS } from "../common/keys.js";
 import { listenWheel } from "../common/wheel.js";
-import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/stage/camera.js";
+import { FULL, fitView, homeView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/stage/camera.js";
 import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow/flow.js";
 import { isCommand, isTextField } from "../model/common/keys.js";
 import { distance, finishPath, isBehind, pointAlong, trimEnd } from "../model/stage/path.js";
@@ -44,8 +44,19 @@ export default function Stage({
   const [hover, setHover] = useState(null); // 다음 꼭짓점이 찍힐 곳
   const [box, setBox] = useState(null); // 끌고 있는 선택 네모 { a, b }
 
-  const [camera, setCamera] = useState(FULL); // 어디를 얼마나 크게 보는지
+  const home = homeView(stage, seen);
+  const [moved, setCamera] = useState(null); // 확대하거나 옮겨서 보는 곳. null이면 기본 화면
+  const camera = moved ?? home;
+  const changeCamera = (fn) => setCamera((c) => fn(c ?? home));
   const view = { ...fitView(camera, seen), ...viewSize(seen) };
+  const isHome = ["zoom", "x", "y"].every((key) => Math.abs(view[key] - home[key]) < 0.01);
+
+  // 백스테이지는 기본 화면의 위쪽 밖에 있다. 안 보일 때 누르면 보이게 물러나고, 보일 때 누르면 끄고 기본 화면으로 돌아온다
+  const showsBackstage = backstage && !isHome;
+  function toggleBackstage() {
+    setCamera(showsBackstage ? null : FULL);
+    if (showsBackstage || !backstage) onToggleBackstage();
+  }
 
   // 무대 위에서 끌 때 무엇을 할지. null이면 길 그리기와 고르기, "aim"은 돋보기, "hand"는 무대 옮기기
   const [tool, setTool] = useState(null);
@@ -111,13 +122,13 @@ export default function Stage({
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
       const box = svg.viewBox.baseVal;
       const at = { x: p.x - box.x, y: p.y - box.y };
-      setCamera((c) => zoomAt(c, c.zoom * factor, at, seen));
+      changeCamera((c) => zoomAt(c, c.zoom * factor, at, seen));
     }
     return listenWheel(svg, {
       onPinch: zoom,
       onScroll(dx, dy) {
         const pixel = svg.getScreenCTM().a; // 그림의 한 칸이 화면에서 몇 픽셀인지
-        if (!gesture.current) setCamera((c) => moveView(c, { x: dx / pixel, y: dy / pixel }, seen));
+        if (!gesture.current) changeCamera((c) => moveView(c, { x: dx / pixel, y: dy / pixel }, seen));
         return true;
       },
     });
@@ -286,8 +297,8 @@ export default function Stage({
       const b = toStage(e);
       if (g.moved) {
         const area = { x: X(Math.min(a.x, b.x)), y: Y(Math.max(a.y, b.y)), width: X(Math.abs(a.x - b.x)), height: X(Math.abs(a.y - b.y)) };
-        setCamera((c) => zoomToBox(c, area, seen));
-      } else setCamera((c) => zoomAt(c, c.zoom * 1.5, { x: X(a.x) - view.x, y: Y(a.y) - view.y }, seen)); // 끌지 않고 누르기만 했을 때
+        changeCamera((c) => zoomToBox(c, area, seen));
+      } else changeCamera((c) => zoomAt(c, c.zoom * 1.5, { x: X(a.x) - view.x, y: Y(a.y) - view.y }, seen)); // 끌지 않고 누르기만 했을 때
       cancel();
       return choose(null);
     }
@@ -449,7 +460,7 @@ export default function Stage({
       <Rulers svgRef={svgRef} view={view} scale={scale} stage={stage} />
       <div className="tool-side" role="group" aria-label="무대 도구">
         {adds}
-        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={backstage} onToggleBackstage={onToggleBackstage} zoom={view.zoom} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onFull={() => setCamera(FULL)} />
+        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={showsBackstage} onToggleBackstage={toggleBackstage} zoom={view.zoom} isHome={isHome} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onHome={() => { setCamera(null); if (tool === "hand") choose(null); }} />
       </div>
       {children}
     </div>

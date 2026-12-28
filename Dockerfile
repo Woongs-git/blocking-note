@@ -16,5 +16,8 @@ COPY server/pyproject.toml server/uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache
 COPY server/app ./app
 COPY --from=screen /app/dist /app/dist
+# 음악을 둘 자리. 서버는 관리자가 아닌 nobody로 돌아가므로, 주인을 미리 바꿔 두어야 쓸 수 있다
+RUN install -d -o nobody /data/music
+ENV MUSIC_DIR=/data/music
 USER nobody
 CMD [".venv/bin/uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

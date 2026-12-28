@@ -11,6 +11,7 @@ import { isInView, leftFor, speechAt, topFor } from "../model/flow/follow.js";
 import { clockText, tickStep, ticksOf } from "../model/music/music.js";
 import { canSplit, fileSecond, markAt, songAt, songsOf } from "../model/music/songs.js";
 import { changeUnit } from "../model/flow/panel.js";
+import { routeText } from "../model/stage/act.js";
 import { clamp } from "../model/stage/stage.js";
 
 export default function Flow({
@@ -91,8 +92,9 @@ export default function Flow({
 
   // 재생 중에 말하는 사람의 줄이 가려져 있으면 보이게 한다. 줄의 순서는 그대로다
   const speech = playing ? speechAt(act.items, now) : undefined;
-  function topForSpeech(box) {
-    const row = speech && rows.current.querySelector(`[data-row="${CSS.escape(keyOf(speech))}"]`);
+  const topForSpeech = (box) => topForRow(box, speech && keyOf(speech));
+  function topForRow(box, key) {
+    const row = key && rows.current.querySelector(`[data-row="${CSS.escape(key)}"]`);
     if (!row) return box.scrollTop;
     const ruler = rows.current.querySelector(".ruler").offsetHeight;
     return topFor({ top: box.scrollTop, height: box.clientHeight, ruler }, { top: row.offsetTop, height: row.offsetHeight });
@@ -104,6 +106,15 @@ export default function Flow({
   }
   // 그리자마자 옮긴다. 늦으면 noticeScroll이 손으로 넘긴 것으로 안다
   useLayoutEffect(() => { if (isPinned.current) showSpeech(); }, [speech?.id]);
+
+  // 고른 사람의 줄이 가려져 있으면 보이게 한다
+  const chosenRow = group?.id ?? selected.at(-1);
+  useLayoutEffect(() => {
+    if (playing) return;
+    const box = scroller.current;
+    const top = topForRow(box, chosenRow);
+    if (top !== box.scrollTop) box.scrollTop = top;
+  }, [chosenRow]);
 
   const lastNow = useRef(now);
   useEffect(() => {
@@ -137,7 +148,14 @@ export default function Flow({
 
   const nameOf = (item) => ownerOf(item)?.name ?? NOTE_KINDS[item.kind];
   const colorOf = (item) => ownerOf(item)?.color ?? (item.pieceId ? PIECE_COLOR : "#777");
-  const textOf = (item) => (item.type === "move" ? item.memo || "이동" : item.text);
+  const routeOf = (item) => routeText(act, item, show.stage);
+  // 막대에는 짧게, 마우스를 올린 설명에는 모두 적는다
+  const textOf = (item) => (item.type === "move" ? item.memo || (routeOf(item) ? `→ ${routeOf(item).to}` : "이동") : item.text);
+  function tipOf(item) {
+    if (item.type !== "move") return item.text;
+    const route = routeOf(item);
+    return [item.memo, route ? `${route.from} → ${route.to}` : "함께 이동"].filter(Boolean).join(" / ");
+  }
 
   // 막대 바로 위에 띄운다. 오른쪽 끝에서는 화면 밖으로 나가지 않게 당긴다. 340은 .bar-tip의 폭
   function showTip(e, item) {
@@ -279,6 +297,11 @@ export default function Flow({
               <MarkInput
                 name={naming.name}
                 left={Math.max(naming.t * unit + 5, naming.song.t * unit + 40)}
+                onKeep={(name) => {
+                  if (name.trim() === naming.name) return;
+                  onNameMark(naming.song, naming.t, name);
+                  setNaming({ ...naming, name: name.trim() });
+                }}
                 onDone={(name) => { setNaming(null); if (name !== null && name.trim() !== naming.name) onNameMark(naming.song, naming.t, name); }}
               />
             )}
@@ -305,7 +328,7 @@ export default function Flow({
         {box && <div className="pick-box" style={box} />}
         <div className="now" style={{ left: LABEL + now * unit }}><b>{songNow ? clockText(fileSecond(songNow, now)) : "지금"}</b></div>
       </div>
-      {tipped && !playing && <BarTip name={nameOf(tipped)} color={colorOf(tipped)} text={textOf(tipped)} isLine={tipped.type === "line"} spot={tip} />}
+      {tipped && !playing && <BarTip name={nameOf(tipped)} color={colorOf(tipped)} text={tipOf(tipped)} isLine={tipped.type === "line"} spot={tip} />}
     </div>
   );
 }

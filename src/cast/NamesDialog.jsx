@@ -28,7 +28,10 @@ export default function NamesDialog({ onSubmit, onClose }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }}
         />
-        <button className="main">넣기</button> <button type="button" onClick={onClose}>닫기</button>
+        <div className="answers">
+          <button type="button" onClick={onClose}>닫기</button>
+          <button className="main">넣기</button>
+        </div>
       </form>
     </Modal>
   );

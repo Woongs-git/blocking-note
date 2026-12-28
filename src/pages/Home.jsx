@@ -7,10 +7,8 @@ import ErrorBoundary from "../common/ErrorBoundary.jsx";
 import IconButton from "../common/IconButton.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
-import { fileNameOf, readShowFile, showFileText } from "../model/show/showFile.js";
 import { songsOf } from "../model/music/songs.js";
-
-const BIGGEST = 20_000_000; // 바이트. 공연 파일은 커도 몇 MB라서, 음악이나 영상을 잘못 골랐을 때 읽지 않는다
+import { NOT_SHOW_FILE, download, pickedShow } from "./showFiles.js";
 
 // 공연이 하나도 없을 때. 다른 컴퓨터에서 만든 공연이 아직 안 왔을 수 있다
 const EMPTY = {
@@ -19,41 +17,31 @@ const EMPTY = {
   ready: "공연 없음. ‘+ 새 공연’으로 추가",
 };
 
-// 공연을 파일로 내려받는다
-function download(show) {
-  const url = URL.createObjectURL(new Blob([showFileText(show)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileNameOf(show);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000); // 바로 없애면 내려받기가 끊길 수 있다
-}
-
 const editedAt = (time) => new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 
 // 공연에 마우스를 올리면 나오는 설명
-const detailOf = ({ stage, staff, updatedAt }) =>
-  [...staff.map((s) => `${s.role} ${s.name}`.trim()), `무대 ${stage.width}×${stage.depth}m`, `${editedAt(updatedAt)}에 고침`].join("\n");
+const detailOf = ({ title, stage, staff, updatedAt }) =>
+  [title, ...staff.map((s) => `${s.role} ${s.name}`.trim()), `무대 ${stage.width}×${stage.depth}m`, `${editedAt(updatedAt)}에 고침`].join("\n");
 
 export default function Home({ user, onLogout, notices, listState, shows, removed, onCreate, onImport, onOpen, onRename, onRemove, onRestore }) {
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState(null); // 지울지 묻는 중인 공연
   const [renamingId, setRenamingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [failure, setFailure] = useState(""); // 하지 못한 일. 다른 색으로 보인다
   const [seenId, setSeenId] = useState(null); // 무대에 미리 보여 줄 공연. 마지막으로 마우스를 올린 티켓
   const latestFirst = [...shows].sort((a, b) => b.updatedAt - a.updatedAt);
   const seen = latestFirst.find((s) => s.id === seenId) ?? latestFirst[0];
 
   async function importFile(e) {
-    const file = e.target.files[0];
-    e.target.value = ""; // 같은 파일을 다시 골라도 알아채게
-    if (!file) return;
-    const text = file.size > BIGGEST ? "" : await file.text().catch(() => "");
-    const show = readShowFile(text, crypto.randomUUID(), shows.map((s) => s.title));
-    if (!show) return setMessage("블로킹 노트 공연 파일이 아님. ‘블로킹.json’으로 끝나는 파일 선택");
+    const show = await pickedShow(e.target, shows);
+    if (show === undefined) return;
+    setMessage("");
+    setFailure(show ? "" : NOT_SHOW_FILE);
+    if (!show) return;
     onImport(show);
     const hasMusic = show.acts.some((act) => songsOf(act.items).length > 0);
-    setMessage(`‘${show.title}’ 공연 불러옴.${hasMusic ? " 음악 소리는 포함되지 않음. 음악이 없으면 공연의 음악 막대를 눌러 음원 선택" : ""}`);
+    setMessage(`‘${show.title}’ 공연 불러옴.${hasMusic ? " 파일에 음악 소리는 없음. 내 계정에 없는 음악은 공연의 음악 막대를 눌러 선택" : ""}`);
   }
 
   return (
@@ -62,7 +50,7 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
         <img className="logo" src="/icon.svg" alt="" />
         <h1>블로킹 노트</h1>
         <span className="account" title={user.name}>{user.name}</span>
-        <button className="quiet logout" onClick={() => onLogout().catch(() => setMessage("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
+        <button className="quiet logout" onClick={() => onLogout().catch(() => setFailure("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
         <ThemeButton />
       </header>
 
@@ -71,6 +59,7 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
 
       <div className="home-notice" aria-live="polite">
         {notices.map((notice) => <p key={notice}>{notice}</p>)}
+        {failure && <p className="bad">{failure}</p>}
         {message && <p>{message}</p>}
         {removed.map((show) => (
           <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>

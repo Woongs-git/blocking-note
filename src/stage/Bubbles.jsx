@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/stage/bubble.js";
 import { endOf, membersOf } from "../model/flow/flow.js";
 
-const FONT = 10; // styles.css의 .bubble 글자 크기와 같아야 한다
-const LINE = 13; // 줄 높이
-const PAD = 5;
+const FONT = 16; // styles.css의 .bubble 글자 크기와 같아야 한다
+const LINE = 20; // 줄 높이
+const PAD = 7;
 const WIDTH = 13; // 한 줄에 들어가는 글자 수
 const ROWS = 2; // 한 번에 보여 주는 줄 수. 긴 대사는 이만큼씩 넘어간다
 const SAMPLES = 12; // 대사 하나를 이만큼 나눠서 본다. 드문드문 보면 걷는 도중에 남을 가리는 것을 놓친다
@@ -69,7 +69,7 @@ export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, 
         <g key={id} className="bubble" stroke={color}>
           <rect {...box} rx="5" />
           {speakers.length === 1 && <path d={tail(side, box, spotAt(speakers[0], now), dotSize)} />}
-          <text x={box.x + box.width / 2} y={box.y + PAD * 0.7 - 3.5}>
+          <text x={box.x + box.width / 2} y={box.y + PAD * 0.7 - 5}>
             {name && <tspan className="bubble-name" x={box.x + box.width / 2} dy={LINE} fill={color}>{wrapText(name, WIDTH, 1)[0]}</tspan>}
             {rows.map((row, i) => <tspan key={i} x={box.x + box.width / 2} dy={LINE}>{row}</tspan>)}
           </text>

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { positionAt, pathOf } from "../stage/act.js";
+import { positionAt, pathOf, routeText } from "../stage/act.js";
 import { move, stage, path, dance } from "./fixtures.js";
 
 const walk = { starts: { a: { x: -7, y: 6 } }, setPieces: [], items: [move("m1", "a", 1, 2, [-7, 6], [1, 6]), move("m2", "a", 3, 1, [1, 6], [1, 2])] };
@@ -39,4 +39,9 @@ test("한 번 계산한 길은 기억해 두고, 막대나 무대 크기가 바�
   expect(positionAt({ ...walk, items: [item] }, "a", 3, stage)).toEqual({ x: -7, y: 6 });
   expect(positionAt(walk, "a", 0, { width: 6, depth: 8 })).toEqual({ x: -7, y: 6 });
   expect(pathOf(walk, item, "a", { width: 6, depth: 8 })).not.toBe(first);
+});
+
+test("이동이 어디서 어디로 가는지 글로 알려 준다. 그룹은 사람마다 자리가 달라서 적지 않는다", () => {
+  expect(routeText(walk, walk.items[1], stage)).toEqual({ from: "상수 1 · 업 6", to: "상수 1 · 업 2" });
+  expect(routeText(dance.acts[0], dance.acts[0].items[0], stage)).toBe(null);
 });

@@ -43,14 +43,14 @@ def conn(engine):
 
 
 @pytest.fixture
-def client(engine):
-    with TestClient(create_app(Settings(database_url=test_database_url(), test_login=True))) as client:
+def client(engine, tmp_path):
+    with TestClient(create_app(Settings(database_url=test_database_url(), test_login=True, music_dir=tmp_path))) as client:
         yield client
 
 
 @pytest.fixture
-def plain_client(engine):
-    with TestClient(create_app(Settings(database_url=test_database_url()))) as client:
+def plain_client(engine, tmp_path):
+    with TestClient(create_app(Settings(database_url=test_database_url(), music_dir=tmp_path))) as client:
         yield client
 
 

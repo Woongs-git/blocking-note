@@ -232,20 +232,20 @@ button.main { background: var(--go); border-color: var(--go); color: var(--on-go
 .home .starts > * { padding: 10px 18px; }
 .home .starts .file-button { padding: 6px; font-size: 14px; }
 .home .starts .file-button:not(:hover) { background: transparent; border-color: transparent; }
-.shows { flex: 1; min-width: 0; min-height: 136px; display: flex; gap: 14px; margin: 0; padding: 20px 20px 12px 12px; overflow-x: auto; list-style: none; box-sizing: border-box; }
+.shows { --tall: clamp(112px, 18vh, 144px); flex: 1; min-width: 0; display: flex; gap: 18px; margin: 0; padding: 26px 20px 14px 12px; /* 티켓이 없어도 줄의 높이는 같다 */ min-height: calc(var(--tall) + 40px); overflow-x: auto; list-style: none; box-sizing: border-box; }
 /* 티켓. 뜯는 선의 위아래를 동그랗게 파낸다 */
-.shows li { --tear: calc(100% - 42px); position: relative; flex: none; display: flex; width: 250px; height: 98px; color: var(--on-ticket); background: var(--ticket); border: solid var(--ticket-line); border-width: 3px 0; border-radius: 5px; box-sizing: border-box; opacity: 0.72; transition: transform 0.15s, opacity 0.15s;
+.shows li { --tear: calc(100% - 50px); position: relative; flex: none; display: flex; width: 330px; height: var(--tall); color: var(--on-ticket); background: var(--ticket); border: solid var(--ticket-line); border-width: 3px 0; border-radius: 5px; box-sizing: border-box; transition: transform 0.15s;
   mask: radial-gradient(circle 8px at var(--tear) -3px, transparent 7.5px, #000 8px) 0 0 / 100% 51% no-repeat, radial-gradient(circle 8px at var(--tear) calc(100% + 3px), transparent 7.5px, #000 8px) 0 100% / 100% 51% no-repeat; }
-.shows .seen { opacity: 1; transform: translateY(-8px); }
-.shows .open { flex: 1; min-width: 0; padding: 0 14px; text-align: left; color: inherit; background: transparent; border: 0; }
+.shows .seen { transform: translateY(-12px); }
+.shows .open { flex: 1; min-width: 0; padding: 0 20px; text-align: left; color: inherit; background: transparent; border: 0; }
 .shows :is(button, input):focus-visible { outline-offset: -3px; outline-color: var(--on-ticket); }
-.shows b { display: -webkit-box; overflow: hidden; font-size: 19px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.shows small { display: inline-block; margin: 4px 8px 0 0; font-size: 12px; color: var(--ticket-soft); }
+.shows b { display: -webkit-box; overflow: hidden; font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.shows small { display: inline-block; margin: 6px 10px 0 0; font-size: 14px; color: var(--ticket-soft); }
 .shows .title { flex: 1; align-self: center; min-width: 0; margin: 0 8px; color: var(--on-ticket); background: transparent; border-color: var(--ticket-soft); }
-.shows .tools { flex: none; display: flex; flex-direction: column; justify-content: space-evenly; width: 42px; border-left: 2px dashed var(--ticket-soft); box-sizing: border-box; }
-.shows .tools button { display: grid; place-items: center; height: 29px; padding: 0; color: var(--ticket-soft); background: transparent; border: 0; }
+.shows .tools { flex: none; display: flex; flex-direction: column; width: 50px; border-left: 2px dashed var(--ticket-soft); box-sizing: border-box; }
+.shows .tools button { display: grid; place-items: center; flex: 1; padding: 0; color: var(--ticket-soft); background: transparent; border: 0; }
 .shows .tools button:hover { color: var(--on-ticket); background: #0000001a; }
-.shows .tools svg { width: 17px; height: 17px; }
+.shows .tools svg { width: 20px; height: 20px; }
 
 /* 목록의 무대. 공연이 없으면 배우들이 길을 따라 한 번 걸어가는 그림이 나온다 */
 .home-stage { flex: 1; width: 100%; min-height: 0; pointer-events: none; }
@@ -261,7 +261,7 @@ button.main { background: var(--go); border-color: var(--go); color: var(--on-go
 @keyframes say { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .home-stage * { animation: none !important; } }
 
-button.danger { color: var(--danger); }
+button.danger, .bad { color: var(--danger); }
 
 /* 창 */
 .modal { width: min(460px, calc(100% - 32px)); padding: 22px 26px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
@@ -274,7 +274,7 @@ button.danger { color: var(--danger); }
 .modal.confirm p { margin: 0 0 18px; }
 .modal.music p, .modal.music .check { display: block; margin: 0 0 18px; }
 .modal.music .note { margin: 14px 0 0; font-size: 14px; color: var(--soft); }
-.answers { display: flex; justify-content: flex-end; gap: 7px; }
+.answers { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
 button.danger.solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
 .modal.info { width: min(640px, calc(100% - 32px)); }
 .modal fieldset { margin: 18px 0 0; padding: 0; border: 0; }
@@ -297,6 +297,9 @@ button.danger.solid { background: var(--danger-solid); border-color: var(--dange
 .bar button { height: 32px; padding: 0 11px; }
 .bar button:has(> svg) { display: grid; place-items: center; width: 34px; padding: 0; }
 /* 자주 누르지 않는 버튼은 테두리 없이 둔다 */
+.bar .save.saved, .bar .save.sending { color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) { .bar .save.sending svg { animation: turn 0.9s linear infinite; } }
+@keyframes turn { to { transform: rotate(1turn); } }
 .quiet:not([aria-pressed="true"]) { background: transparent; border-color: transparent; }
 .quiet:not([aria-pressed="true"]):hover:enabled { background: var(--hover); }
 /* 무대와 막대가 먼저 보이게, 늘 떠 있는 버튼은 테두리와 바탕을 비운다 */
@@ -324,7 +327,7 @@ button.danger.solid { background: var(--danger-solid); border-color: var(--dange
 .pick-bar input { width: 190px; height: 28px; padding: 0 8px; font-size: 14px; }
 .guide { position: absolute; left: 23px; bottom: 17px; max-width: calc(100% - 104px); margin: 0; padding: 2px 8px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--bg) 88%, transparent); border-radius: var(--round); pointer-events: none; }
 .space { flex: 1; }
-.bar .title { width: auto; max-width: 260px; field-sizing: content; /* 글자 수만큼만 넓다 */ height: 32px; padding: 0 12px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; background: transparent; border-color: transparent; }
+.bar .title { width: auto; max-width: 260px; text-overflow: ellipsis; field-sizing: content; /* 글자 수만큼만 넓다 */ height: 32px; padding: 0 12px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; background: transparent; border-color: transparent; }
 .bar .title:hover, .bar .title:focus { background: var(--panel); border-color: var(--edge); }
 .color-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; box-shadow: 0 0 0 1.5px color-mix(in srgb, #fff 75%, transparent); }
 /* 배역 색 글자. 어두운 바탕에서도 읽히게 흰색을 섞는다 */
@@ -408,8 +411,8 @@ button.danger.solid { background: var(--danger-solid); border-color: var(--dange
 .piece text { font-size: 14px; font-weight: 600; fill: var(--on-paper); text-anchor: middle; pointer-events: none; }
 .bubbles { pointer-events: none; }
 .bubble rect, .bubble path { fill: var(--paper); stroke-width: 1.5; stroke-linejoin: round; }
-.bubble text { font-size: 10px; fill: var(--on-paper); stroke: none; text-anchor: middle; }
-.bubble .bubble-name { font-size: 9px; font-weight: 700; }
+.bubble text { font-size: 16px; fill: var(--on-paper); stroke: none; text-anchor: middle; }
+.bubble .bubble-name { font-size: 14px; font-weight: 700; }
 .stage-note { stroke: var(--bg); stroke-width: 5; paint-order: stroke; font-size: 22px; font-style: italic; fill: var(--ink); text-anchor: middle; }
 .pick-box { fill: #6f93dd44; stroke: #6f93dd; pointer-events: none; }
 
@@ -464,7 +467,8 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .script .words b { display: block; font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.3; }
 .script .note, .result .note { color: var(--soft); font-style: italic; }
 .moves { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 7px; }
-.moves button { padding: 2px 8px; font-size: 12px; background: color-mix(in srgb, var(--color, var(--soft)) 20%, var(--panel)); border: 0; text-align: left; white-space: normal; }
+.moves button { padding: 2px 8px; font-size: 12px; border: 0; text-align: left; white-space: normal; }
+.moves button:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color, var(--soft)) 20%, var(--panel)); }
 
 .modal.script-dialog { width: min(900px, 94vw); max-width: none; }
 .pdf-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 10px; }
@@ -474,6 +478,12 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .file-button:hover { background: var(--hover); }
 .file-button:focus-within { outline: 2px solid var(--mark); outline-offset: 2px; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop-menu { inset: auto; max-width: 340px; margin: 0; padding: 5px; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--round); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); }
+.bar .drop-menu > * { box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 18px; width: 100%; height: auto; padding: 8px 12px; font-size: 14px; color: inherit; text-align: left; background: transparent; border-color: transparent; }
+.bar .drop-menu > :not(p):hover { background: var(--hover); }
+.drop-menu small, .drop-menu kbd { color: var(--soft); }
+.bar .drop-menu p { margin: 0; padding: 5px 12px; font-size: 13px; }
+.bar .drop-menu button + p { margin-top: 5px; border-top: 1px solid var(--line); }
 .file-name { max-width: 200px; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; height: 40vh; }
 .columns textarea { resize: none; padding: 10px; font: inherit; color: inherit; line-height: 1.6; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--round); }
@@ -494,6 +504,16 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .player.small { padding: 2px 14px; } /* 막대 칸을 숨겼을 때 */
 .player.small .flow-tools, .player.small button, .player.small .flow-tools button { height: 24px; }
 .player.small svg { width: 16px; height: 16px; }
+
+/* 무대만 보기: 전체 화면에 무대만 남긴다. 다른 칸은 감추기만 해서, 끝내면 적던 글까지 그대로 있다 */
+.presenting > :not(.work, .player), .presenting .work > :not(.stage-area), .presenting .stage-area > :not(.stage) { display: none; }
+.presenting .stage-area { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.presenting .stage { grid-area: 1 / 1; pointer-events: none; } /* 보여 주다가 실수로 고치지 않게 */
+/* 재생 줄은 잠깐 보였다가 사라지고, 화면 아래에 마우스를 대면 다시 나온다 */
+.presenting .player { position: absolute; inset: auto 0 0; z-index: 5; padding: 10px 14px; opacity: 0; animation: player-away 4s; transition: opacity 0.2s; }
+.presenting .player:hover, .presenting .player:has(:focus-visible) { opacity: 1; animation: none; }
+.presenting .flow-tools button:not(.present) { display: none; }
+@keyframes player-away { 0%, 85% { opacity: 1; } }
 .flow { flex: none; overflow: auto; background: var(--panel); border-top: 1px solid var(--line); }
 .rows { position: relative; min-width: 100%; }
 .row { display: flex; height: 52px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }

@@ -13,6 +13,7 @@ from app.login import current_user
 
 KEEP_DELETED = timedelta(days=30)
 MOST_SHOWS = 500
+DEEPEST = 20  # 칸 속의 칸. 앱이 만드는 공연은 열 겹이 안 된다. 화면의 showFile.js와 같은 값
 
 router = APIRouter(prefix="/api/shows")
 
@@ -31,6 +32,14 @@ ShowId = Annotated[str, Path(max_length=64)]
 class Save(BaseModel):
     show: dict[str, Any]
     base: int = Field(ge=0)  # 몇 번을 고친 것인지. 새 공연이면 0
+
+
+def is_shallow(value: Any, left: int = DEEPEST) -> bool:
+    """너무 겹겹이 싸인 공연은 저장은 돼도 다시 꺼낼 때 오류가 난다."""
+    if not isinstance(value, dict | list):
+        return True
+    inside = value.values() if isinstance(value, dict) else value
+    return left > 0 and all(is_shallow(v, left - 1) for v in inside)
 
 
 def mine(user_id: int, show_id: str):
@@ -76,7 +85,7 @@ def get_show(request: Request, user_id: Owner, show_id: ShowId) -> dict:
 
 @router.put("/{show_id}")
 def put_show(request: Request, user_id: Owner, show_id: ShowId, body: Save):
-    if body.show.get("id") != show_id:
+    if body.show.get("id") != show_id or not is_shallow(body.show):
         raise HTTPException(422)
     try:
         content = json.dumps(body.show, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

@@ -4,7 +4,7 @@ import { fillKinds } from "../model/flow/notes.js";
 import { fillSongs } from "../model/music/songs.js";
 import { moveOldShows, syncKey } from "../model/show/account.js";
 import { mergeShows, stillRemoved } from "../model/show/shows.js";
-import { noteRemoved, noteSaved, syncBook } from "../model/show/sync.js";
+import { noteOpened, noteRemoved, noteSaved, syncBook } from "../model/show/sync.js";
 import { loadShows, peekShows, removeShow, saveAgain, saveShow } from "../model/show/storage.js";
 
 // 전에 적은 공연은 지문과 음향·조명이 나뉘어 있지 않아서, 읽을 때 나눈다
@@ -13,7 +13,14 @@ const fill = (stored) => ({ ...stored, shows: stored.shows.map(fillKinds).map(fi
 // 로그인할 때마다 이 계정의 목록을 새로 읽는다. book: 서버에 무엇을 보냈는지 적는 곳
 function open(userId) {
   const key = moveOldShows(storage, userId);
-  return { key, book: syncBook(storage, syncKey(userId)), ...fill(loadShows(storage, Date.now(), key)) };
+  const book = syncBook(storage, syncKey(userId));
+  const loaded = loadShows(storage, Date.now(), key);
+  for (const { id, updatedAt } of loaded.shows) {
+    const note = (state) => noteOpened(state, id, updatedAt);
+    const state = book.read();
+    if (note(state) !== state) book.change(id, note);
+  }
+  return { key, book, ...fill(loaded) };
 }
 
 // 공연 목록을 갖고 있는 곳
@@ -62,8 +69,9 @@ export function useShows(userId) {
 
   // 저장에 실패해도 화면에는 남겨서 계속 쓸 수 있게 한다
   function save(show) {
-    const now = Date.now();
-    book.change(show.id, (state) => noteSaved(state, show.id)); // 먼저 적는다. 저장하자마자 꺼져도 다음에 열 때 보낸다
+    const before = latest.current.shows.find((s) => s.id === show.id)?.updatedAt; // 이 탭이 보고 있던 것
+    const now = Math.max(Date.now(), (before ?? 0) + 1); // 시계가 뒤로 가도 고친 것이 늘 더 새것이게
+    book.change(show.id, (state) => noteSaved(state, show.id, before)); // 먼저 적는다. 저장하자마자 꺼져도 다음에 열 때 보낸다
     report(show.id, saveShow(storage, show, now, key));
     const saved = { ...show, updatedAt: now };
     setShows((list) => (list.some((s) => s.id === show.id) ? list.map((s) => (s.id === show.id ? saved : s)) : [...list, saved]));
@@ -86,8 +94,10 @@ export function useShows(userId) {
 
   return {
     key, book, reload, shows, versions, save, remove, removed, restore,
+    saveRest: () => retry(latest.current.shows, latest.current.unsaved),
     forgetRemoved: () => setRemoved([]),
     problem: unsaved.length > 0 ? "unavailable" : problem,
+    isUnsaved: (id) => unsaved.includes(id),
     unsavedTitles: shows.filter((s) => unsaved.includes(s.id)).map((s) => s.title),
     closeProblem: () => setProblem(null),
   };

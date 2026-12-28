@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Offline, ServerError, api } from "../common/api.js";
 import { storage } from "../common/browserStorage.js";
+import { syncKey } from "../model/show/account.js";
 import { canReceive } from "../model/show/showFile.js";
 import { isReadable, peekShows, removeShow, saveShow } from "../model/show/storage.js";
-import { noteAnswer, noteDropped, noteRebased, noteReceived, noteSending, settle, toReceive, toSend } from "../model/show/sync.js";
+import { isOutdated, noteAnswer, noteDropped, noteRebased, noteReceived, noteSending, saveState, settle, toReceive, toSend } from "../model/show/sync.js";
 
 const QUIET = 2_000; // 손을 멈추고 이만큼 지나면 보낸다 (밀리초)
 const AGAIN = 30_000; // 못 보낸 것을 다시 보내 보는 간격
@@ -39,6 +40,7 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
   const [refused, setRefused] = useState({}); // { 공연 id: { at: 거절당한 내용의 updatedAt, why } }
   const [blocked, setBlocked] = useState(null); // 받지 못한 까닭
   const [news, setNews] = useState([]); // 다른 컴퓨터 때문에 목록이 달라진 까닭
+  const [, redraw] = useState(null);
   const [received, setReceived] = useState(false); // 서버의 목록을 한 번이라도 받았는지
 
   // 다른 탭이 방금 저장한 것이 이 탭의 목록에 아직 없을 수 있다. 둘 중 새로운 것을 고른다
@@ -70,6 +72,7 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
     if (!next || (next.kind === "put" && !show)) return;
 
     const at = show?.updatedAt ?? "removed";
+    if (show && isOutdated(book.read(), id, at)) return; // 새것을 든 탭이 보낸다
     const refuse = (why) => { work.refused[id] = { at, why }; };
     const { newer, unread } = peekShows(storage, key);
     if (newer || unread.includes(id)) return refuse("stale"); // 새 버전의 앱이 저장한 것을 옛 모양으로 덮지 않는다
@@ -154,12 +157,19 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
     if (!(await isAllowed(list))) return;
     const { get, drop } = toReceive(book.read(), list.data, idsHere());
     for (const id of drop) replace(id, { ...list.data.find((s) => s.id === id), show: null });
+    let broken = null; // 서버 오류가 난 공연이 있어도 나머지는 받는다
     for (const id of get) {
       if (work.stopped) return;
-      const answer = await api.getShow(userId, id);
-      if (!(await isAllowed(answer))) return;
-      if (answer.status === 200) replace(id, answer.data);
+      try {
+        const answer = await api.getShow(userId, id);
+        if (!(await isAllowed(answer))) return;
+        if (answer.status === 200) replace(id, answer.data);
+      } catch (error) {
+        if (!(error instanceof ServerError)) throw error;
+        broken = error;
+      }
     }
+    if (broken) throw broken; // 30초 뒤에 다시 받게
     setReceived(true);
   }
 
@@ -219,6 +229,12 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
     return sendNow();
   }
 
+  // 저장을 직접 눌렀을 때. 서버가 거절했던 공연도 다시 보내 본다
+  function sendAgain() {
+    work.refused = {};
+    return sendAndReceive();
+  }
+
   useEffect(() => {
     work.stopped = false;
     const onLook = () => (document.visibilityState === "hidden" ? sendNow() : sendAndReceive());
@@ -233,6 +249,13 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
       window.removeEventListener("focus", sendAndReceive);
       document.removeEventListener("visibilitychange", onLook);
     };
+  }, []);
+
+  // 다른 탭이 대신 보내면 book만 바뀌므로, 저장 버튼의 글을 다시 정하게 한다
+  useEffect(() => {
+    const onStorage = (e) => e.key === syncKey(userId) && redraw(e.newValue);
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   // 앱을 열 때와 목록으로 돌아올 때. 목록에서 공연을 열면 소식은 다 본 것으로 친다
@@ -260,8 +283,19 @@ export function useSync({ userId, key, book, shows, openId, reload, beforeReplac
     };
   }, [trouble]);
 
+  // 공연 화면의 저장 버튼에 보일 것. unsaved: 브라우저에도 적지 못했는지
+  function saveStatus({ id, updatedAt }, unsaved) {
+    const why = refused[id]?.at === updatedAt ? refused[id].why : null;
+    const notes = book.read();
+    const state = saveState({ unsaved, unsent: toSend(notes, [id]).some((w) => w.id === id), stuck: Boolean(trouble || why), behind: notes[id]?.revision === 0 });
+    const reason = { local: REFUSED[why] ?? TROUBLE[trouble], behind: BLOCKED[blocked] ?? "서버에 더 새 내용이 있음" }[state];
+    return { state, reason };
+  }
+
   return {
     sendNow,
+    sendAgain,
+    saveStatus,
     listState: received ? "ready" : trouble ? "failed" : "loading",
     notices: [
       ...(trouble && isLate ? [TROUBLE[trouble]] : []),

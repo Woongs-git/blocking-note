@@ -42,19 +42,30 @@ def test_token_is_not_stored(client, conn):
     assert row.token_hash != client.cookies["blocking_note_session"]
 
 
-def test_session_ends_after_90_days(client, conn):
+def test_session_ends_after_30_days(client, conn):
     sign_in(client, "가")
 
-    # 쓰는 동안에는 기한이 다시 90일로 늘어난다
-    conn.execute(update(sessions).values(expires_at=now_utc() + timedelta(days=80)))
+    # 쓰는 동안에는 기한이 다시 30일로 늘어난다
+    conn.execute(update(sessions).values(expires_at=now_utc() + timedelta(days=20)))
     conn.commit()
-    assert "max-age=7776000" in client.get("/api/me").headers["set-cookie"].lower()
-    assert conn.execute(select(sessions.c.expires_at)).scalar_one() > now_utc() + timedelta(days=89)
+    assert "max-age=2592000" in client.get("/api/me").headers["set-cookie"].lower()
+    assert conn.execute(select(sessions.c.expires_at)).scalar_one() > now_utc() + timedelta(days=29)
     conn.commit()
 
     conn.execute(update(sessions).values(expires_at=now_utc() - timedelta(seconds=1)))
     conn.commit()
     assert client.get("/api/me").status_code == 401
+
+
+def test_working_on_shows_keeps_login_alive(client, conn):
+    """새로고침 없이 공연만 고쳐도 기한이 늘어난다."""
+    sign_in(client, "가")
+    conn.execute(update(sessions).values(expires_at=now_utc() + timedelta(days=20)))
+    conn.commit()
+    saved = client.put("/api/shows/s", json={"show": {"id": "s"}, "base": 0})
+    assert "max-age=2592000" in saved.headers["set-cookie"].lower()
+    assert conn.execute(select(sessions.c.expires_at)).scalar_one() > now_utc() + timedelta(days=29)
+    assert "set-cookie" not in client.get("/api/shows").headers  # 하루에 한 번만 늘린다
 
 
 def test_google_login_uses_sub(client, monkeypatch):

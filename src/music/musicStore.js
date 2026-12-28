@@ -1,4 +1,5 @@
 // 음악 파일을 브라우저 안의 큰 창고(IndexedDB)에 넣고 꺼낸다. localStorage는 5MB쯤이라 노래 한 곡도 넣기 어렵다
+import { api } from "../common/api.js";
 import { savedTexts } from "../common/browserStorage.js";
 import { unusedFiles } from "../model/music/music.js";
 import { loudness } from "../model/music/wave.js";
@@ -34,7 +35,23 @@ async function withFiles(mode, fn) {
 }
 
 export const readMusic = (id) => withFiles("readonly", (files) => files.get(id)); // 없으면 undefined
+export const musicIds = () => withFiles("readonly", (files) => files.getAllKeys());
 export const saveMusic = (id, file) => withFiles("readwrite", (files) => files.put(file, id));
+
+// 이 컴퓨터에 없는 음악을 서버에서 받아 창고에 넣는다. 서버에도 없으면 null, 받지 못하면 오류
+// 나눈 조각들은 한 파일을 함께 쓰므로, 받는 중이면 또 받지 않고 같이 기다린다
+const receiving = new Map(); // 계정과 파일의 이름표 → 받는 일
+export function receiveMusic(userId, id) {
+  const key = `${userId} ${id}`;
+  if (!receiving.has(key)) {
+    const work = api.getMusic(userId, id).then(async (file) => {
+      if (file) await saveMusic(id, file).catch(() => {}); // 빈 공간이 없어도 지금 듣는 데는 문제없다
+      return file;
+    });
+    receiving.set(key, work.finally(() => receiving.delete(key)));
+  }
+  return receiving.get(key);
+}
 
 // 앱을 열 때 안 쓰는 음악 파일을 지운다. 다른 탭에 앱이 열려 있으면 이번에는 지우지 않는다
 // (거기서 방금 뺀 음악을 되돌릴 수 있다). 탭마다 자물쇠를 함께 쥐고 있어서, 혼자일 때만 혼자 쥘 수 있다
@@ -44,7 +61,7 @@ export async function clearUnusedMusic() {
   try {
     await navigator.locks.request(OPEN, { ifAvailable: true }, async (alone) => {
       if (!alone) return;
-      const ids = await withFiles("readonly", (files) => files.getAllKeys());
+      const ids = await musicIds();
       for (const id of unusedFiles(ids, savedTexts())) await withFiles("readwrite", (files) => files.delete(id));
     });
   } catch {

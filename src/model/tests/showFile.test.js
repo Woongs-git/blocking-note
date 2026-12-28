@@ -42,6 +42,20 @@ test("열면 화면이 멈추거나 밖으로 연결될 수 있는 파일은 받
   expect(read((s) => { s.groups[0].color = "red"; })).toBe(null);
   expect(read((s) => { s.acts[0].items[1].memberIds = ["zz"]; })).toBe(null); // 한 사람의 막대에 없는 사람들
   expect(read((s) => { s.acts[0].items[4].d = 1e13; })).toBe(null);
+  expect(read((s) => { s.acts[0].items[4].firstBeat = "x"; })).toBe(null);
+});
+
+test("대도구의 색에 다른 사이트의 주소가 있으면 받지 않는다", () => {
+  const read = (piece) => { const copy = structuredClone(show); copy.acts[0].setPieces = [{ id: "p", name: "단상", x: 0, y: 0, ...piece }]; return readShowFile(showFileText(copy), "new", []); };
+  expect(read({})).not.toBe(null); // 앱이 만드는 대도구에는 색이 없다
+  expect(read({ color: "url(https://example.com/a.png)" })).toBe(null);
+});
+
+test("지나치게 겹겹이 싸인 공연은 받지 않는다", () => {
+  const wrapped = (depth) => { const extra = JSON.parse("[".repeat(depth) + "]".repeat(depth)); return { ...show, extra }; };
+  expect(readShowFile(showFileText(wrapped(10)), "new", [])).not.toBe(null); // 새 버전이 칸을 더할 여유
+  expect(readShowFile(showFileText(wrapped(500)), "new", [])).toBe(null);
+  expect(canReceive(wrapped(500), show.id)).toBe(false);
 });
 
 test("옛 모양의 음악(act.music)도 바꾼 다음의 길이로 확인한다", () => {
