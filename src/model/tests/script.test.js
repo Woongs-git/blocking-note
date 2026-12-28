@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
-import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script.js";
+import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script/script.js";
 
 const said = (text, known) => parseScript(text, known).map(({ names, text: words }) => `${names.join("+")}|${words}`);
 

@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import Wave from "../music/Wave.jsx";
-import { isEnter } from "../model/keys.js";
-import { timeAtSecond } from "../model/music.js";
-import { marksIn } from "../model/songs.js";
-import { PER_SECOND } from "../model/wave.js";
+import { isEnter } from "../model/common/keys.js";
+import { timeAtSecond } from "../model/flow/flow.js";
+import { marksIn } from "../model/music/songs.js";
+import { PER_SECOND } from "../model/music/wave.js";
 
 // 노래 막대. 어디를 잡고 끌어도 좌우로 옮겨진다. 누르기만 하면 "지금"이 그리로 가고 노래가 골라져서, Delete로 뺄 수 있다
 // 제목은 막대에 마우스를 올리면 나온다. 파일이 없어진 노래는 이름표를 누르면 다시 고른다

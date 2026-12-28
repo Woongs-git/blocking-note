@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boxPiece, fullPiece, isHandleBelow, labelSpot, isShape, movePiece, outlinePiece, resizePiece, turnPiece } from "../piece.js";
+import { boxPiece, fullPiece, isHandleBelow, labelSpot, isShape, movePiece, outlinePiece, resizePiece, turnPiece } from "../stage/piece.js";
 import { stage } from "./fixtures.js";
 
 const at = (x, y) => ({ x, y });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, wrapText } from "../bubble.js";
+import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, wrapText } from "../stage/bubble.js";
 import { line } from "./fixtures.js";
 
 test("긴 대사는 띄어쓴 곳에서 줄을 나누고, 넘치면 …으로 줄인다", () => {

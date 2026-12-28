@@ -1,7 +1,7 @@
 import { newId } from "../common/newId.js";
-import { EPS } from "../model/flow.js";
-import { editAct } from "../model/show.js";
-import { addSong, fileOf, fileSecond, mixed, relinkSong, samePiece, setMark, songAt, splitSong, trimSong, trimmed } from "../model/songs.js";
+import { EPS } from "../model/flow/flow.js";
+import { editAct } from "../model/show/show.js";
+import { addSong, fileOf, fileSecond, mixed, relinkSong, samePiece, setMark, songAt, splitSong, trimSong, trimmed } from "../model/music/songs.js";
 
 const { moveItem, removeItem } = mixed;
 

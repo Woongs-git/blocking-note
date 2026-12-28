@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../pdfText.js";
+import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../script/pdfText.js";
 
 // 글자 크기가 10인 조각. x, y는 종이 위의 자리이고 y는 위로 갈수록 크다
 const piece = (str, x, y, width = str.length * 10) => ({ str, width, height: 10, transform: [10, 0, 0, 10, x, y] });

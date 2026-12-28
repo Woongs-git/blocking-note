@@ -1,6 +1,6 @@
-import { playTime } from "../model/flow.js";
-import { syncTime } from "../model/music.js";
-import { isJoined, songAt } from "../model/songs.js";
+import { playTime } from "../model/flow/flow.js";
+import { syncTime } from "../model/music/music.js";
+import { isJoined, songAt } from "../model/music/songs.js";
 
 // 재생을 시작한다. 시간이 흐르는 만큼 "지금"을 옮기고, 노래 안에서는 소리에 맞춘다. 화면(React)은 모른다
 // items: 지금의 막대들을 주는 함수(재생하는 사이에 고칠 수 있다). onEnd: 끝에 닿았을 때

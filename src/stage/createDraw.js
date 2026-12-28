@@ -1,9 +1,9 @@
 import { newId } from "../common/newId.js";
-import { positionAt } from "../model/act.js";
-import { EPS, movesAtLine, moversOf, redrawTargets, reuseOld } from "../model/flow.js";
-import { finishPath, keepEnd, moveLength, paceOf, pathFrom } from "../model/path.js";
-import { groupOf, sameMembers } from "../model/show.js";
-import { mixed } from "../model/songs.js";
+import { positionAt } from "../model/stage/act.js";
+import { isLineStart, movesAtLine, moversOf, redrawTargets, reuseOld } from "../model/flow/flow.js";
+import { finishPath, keepEnd, moveLength, paceOf, pathFrom } from "../model/stage/path.js";
+import { groupOf, sameMembers } from "../model/show/show.js";
+import { mixed } from "../model/music/songs.js";
 
 const { insertAtLine, insertItems, replaceItems } = mixed;
 
@@ -21,7 +21,7 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     const asGroup = groupOf(show, movers, group?.id);
     // 대사를 골랐거나, 대사와 함께 시작한 이동을 골랐으면 그 대사에 붙여 그린다
     const lineTime = pickedItem?.t ?? (stepping ? now : null); // 대사로 넘겨 온 것도 그 대사를 고른 것과 같다
-    if (lineTime !== null && act.items.some((i) => i.type === "line" && Math.abs(i.t - lineTime) < EPS)) {
+    if (lineTime !== null && isLineStart(act.items, lineTime)) {
       return drawAtLine(movers, path, asGroup);
     }
     const redrawsGroup = pickedItem?.groupId && pickedItem.type === "move" && sameMembers(pickedItem.memberIds, movers);
@@ -64,7 +64,7 @@ export function createDraw({ show, act, now, group, pickedItem, select, setPicke
     const fit = (list, placed) => list.map((i) => (i.groupId ? { ...fitGroupMove(i, placed, movers.at(-1)), d: base.d } : i));
     const name = `${asGroup?.name ?? namesOf(movers)}, ${piecesText(pieceIds)}`;
 
-    const onLine = lineTime !== null && act.items.some((i) => i.type === "line" && Math.abs(i.t - lineTime) < EPS);
+    const onLine = lineTime !== null && isLineStart(act.items, lineTime);
     const redraws = pickedItem && all.every((id) => old.some((i) => moversOf(i).includes(id))); // 고른 막대와 함께 출발하던 길을 모두 다시 그린다
     if (onLine || redraws) {
       const items = reuseOld(added, old);

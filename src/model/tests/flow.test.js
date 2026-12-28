@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { move, line, times, dance } from "./fixtures.js";
-import { insertItems, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, nextSpeed, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow.js";
+import { insertItems, stopAfter, stopBefore, resizeItem, movesAtLine, insertAtLine, sameWords, snapTime, replaceItems, redrawTargets, lineLength, playTime, nextSpeed, speedText, moveItem, moveItems, removeItem, gapsOf } from "../flow/flow.js";
 
 const add = (items, at, ...added) => {
   const result = insertItems(items, added.map(({ t, ...rest }) => rest), at);

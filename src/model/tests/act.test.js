@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { positionAt, pathOf } from "../act.js";
+import { positionAt, pathOf } from "../stage/act.js";
 import { move, stage, path, dance } from "./fixtures.js";
 
 const walk = { starts: { a: { x: -7, y: 6 } }, setPieces: [], items: [move("m1", "a", 1, 2, [-7, 6], [1, 6]), move("m2", "a", 3, 1, [1, 6], [1, 2])] };

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { beatsIn } from "../model/metronome.js";
-import { fileSecond, songAt } from "../model/songs.js";
+import { beatsIn } from "../model/music/metronome.js";
+import { fileSecond, songAt } from "../model/music/songs.js";
 
 const LOOK = 25; // 이만큼(밀리초)마다 다음 박을 살핀다
 const AHEAD = 0.1; // 초. 화면이 잠깐 바빠도 박자가 흔들리지 않게, 이만큼 먼저 소리를 예약한다

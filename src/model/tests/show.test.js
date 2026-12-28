@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { move, line, groupMove, times, showWith, stage, path, dance } from "./fixtures.js";
-import { addGroup, addPeople, setStarts, resizeStage, addAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show.js";
-import { positionAt } from "../act.js";
-import { newPersonSpot } from "../stage.js";
-import { loadShows, saveShow } from "../storage.js";
+import { addGroup, addPeople, setStarts, resizeStage, addAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show/show.js";
+import { positionAt } from "../stage/act.js";
+import { newPersonSpot } from "../stage/stage.js";
+import { loadShows, saveShow } from "../show/storage.js";
 
 test("새 공연은 빈 1장을 갖고, 이름이 빈 제작진은 뺀다", () => {
   const staff = [{ role: "연출", name: " 김 " }, { role: "안무", name: " " }];

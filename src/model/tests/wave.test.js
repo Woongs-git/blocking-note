@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loudness, wavePath } from "../wave.js";
+import { loudness, wavePath } from "../music/wave.js";
 
 test("짧은 구간마다 소리의 크기를 재고, 가장 큰 곳을 1로 맞춘다", () => {
   // 1초에 4칸인 소리를 1초에 2번 잰다: 조용함, 보통, 큼

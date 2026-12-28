@@ -1,9 +1,9 @@
 // 공연 하나의 데이터. 모든 함수는 받은 값을 바꾸지 않고 새 값을 돌려준다.
-import { pathOf, positionAt } from "./act.js";
-import { EPS, endOf, membersOf } from "./flow.js";
-import { keepEnd } from "./path.js";
-import { mixed } from "./songs.js";
-import { clamp, clampPoint, freeSpot, isApart, resizePoint, wingsOf } from "./stage.js";
+import { pathOf, positionAt } from "../stage/act.js";
+import { EPS, endOf, membersOf } from "../flow/flow.js";
+import { keepEnd } from "../stage/path.js";
+import { mixed } from "../music/songs.js";
+import { clamp, clampPoint, freeSpot, isApart, resizePoint, wingsOf } from "../stage/stage.js";
 
 const COLORS = ["#c94a2c", "#3f69b0", "#2f855a", "#8a4fae", "#a86a00", "#28808d", "#b23b72", "#5b6470"];
 const GROUP_COLORS = ["#475063", "#7a5a10", "#5d4a8a", "#1f6b66"];

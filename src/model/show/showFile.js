@@ -1,6 +1,6 @@
 // 공연 하나를 파일로 내보내고 불러온다. 음악 소리는 들어 있지 않다(저작권). 받은 사람이 자기 음원을 다시 고른다
-import { fillKinds } from "./notes.js";
-import { fillSongs } from "./songs.js";
+import { fillKinds } from "../flow/notes.js";
+import { fillSongs } from "../music/songs.js";
 import { isReadable } from "./storage.js";
 
 const [APP, VERSION] = ["blocking-note", 2];

@@ -4,8 +4,8 @@ import ShowInfo from "./ShowInfo.jsx";
 import IconButton from "../common/IconButton.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
-import { fileNameOf, readShowFile, showFileText } from "../model/showFile.js";
-import { songsOf } from "../model/songs.js";
+import { fileNameOf, readShowFile, showFileText } from "../model/show/showFile.js";
+import { songsOf } from "../model/music/songs.js";
 
 const BIGGEST = 20_000_000; // 바이트. 공연 파일은 커도 몇 MB라서, 음악이나 영상을 잘못 골랐을 때 읽지 않는다
 

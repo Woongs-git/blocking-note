@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith, times } from "./fixtures.js";
-import { anchored } from "../flow.js";
-import { clockText, secondsAt, syncTime, tickStep, ticksOf, timeAtSecond, unusedFiles } from "../music.js";
-import { addAct, removePeople, removeSetPiece } from "../show.js";
-import { readView } from "../view.js";
+import { anchored, secondsAt, timeAtSecond } from "../flow/flow.js";
+import { clockText, syncTime, tickStep, ticksOf, unusedFiles } from "../music/music.js";
+import { addAct, removePeople, removeSetPiece } from "../show/show.js";
+import { readView } from "../show/view.js";
 
 const song = { id: "s", type: "song", name: "넘버", t: 0, d: 130 };
 const withSong = (items) => showWith([song, ...items]);

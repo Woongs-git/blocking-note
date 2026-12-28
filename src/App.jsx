@@ -4,7 +4,7 @@ import ButtonTip from "./common/ButtonTip.jsx";
 import ErrorBoundary from "./common/ErrorBoundary.jsx";
 import Home from "./pages/Home.jsx";
 import ShowPage from "./pages/ShowPage.jsx";
-import { createShow } from "./model/show.js";
+import { createShow } from "./model/show/show.js";
 import { useShows } from "./pages/useShows.js";
 
 const WARNINGS = {

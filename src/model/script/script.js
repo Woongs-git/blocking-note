@@ -1,8 +1,8 @@
 // 대본. 붙여넣은 글을 대사로 나누고, 대사 막대를 다시 대본처럼 읽는다.
 // 대본의 글은 따로 저장하지 않는다. 대사 막대가 곧 대본이다.
-import { EPS, lineLength, membersOf, removeItem, totalOf } from "./flow.js";
-import { namesIn, noteKind } from "./notes.js";
-import { addPeople, editAct } from "./show.js";
+import { EPS, lineLength, membersOf, removeItem, totalOf } from "../flow/flow.js";
+import { namesIn, noteKind } from "../flow/notes.js";
+import { addPeople, editAct } from "../show/show.js";
 
 const LONG = 12; // 이보다 긴 이름은 아는 배역이거나 되풀이될 때만 이름으로 본다
 const nameUpTo = (length) => `[^:：()（）[\\].?!…"“”]{1,${length}}?`;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { stage, path } from "./fixtures.js";
-import { finishPath, displayPath, pointAlong, trimEnd, isBackstage, isBehind, backstageRoute, moveLength, paceOf, keepEnd } from "../path.js";
+import { finishPath, displayPath, pointAlong, trimEnd, isBackstage, isBehind, backstageRoute, moveLength, paceOf, keepEnd } from "../stage/path.js";
 
 test("이동 막대의 길이는 걸은 거리와 빠르기로 정한다", () => {
   const far = path([-6, 4], [6, 4]); // 12m

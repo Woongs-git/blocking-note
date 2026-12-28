@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith } from "./fixtures.js";
-import { fileNameOf, readShowFile, showFileText } from "../showFile.js";
+import { fileNameOf, readShowFile, showFileText } from "../show/showFile.js";
 
 const show = showWith(
   [

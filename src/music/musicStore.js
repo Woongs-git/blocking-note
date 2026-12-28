@@ -1,7 +1,7 @@
 // 음악 파일을 브라우저 안의 큰 창고(IndexedDB)에 넣고 꺼낸다. localStorage는 5MB쯤이라 노래 한 곡도 넣기 어렵다
 import { savedTexts } from "../common/browserStorage.js";
-import { unusedFiles } from "../model/music.js";
-import { loudness } from "../model/wave.js";
+import { unusedFiles } from "../model/music/music.js";
+import { loudness } from "../model/music/wave.js";
 
 const DB = "blocking-note-music";
 const FILES = "files";

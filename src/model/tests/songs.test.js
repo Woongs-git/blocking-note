@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
-import { endOf, flowing, secondsAt, timeAtSecond } from "../flow.js";
-import { addSong, fileSecond, fillSongs, isJoined, linesAfter, marksIn, mixed, isRightFile, relinkSong, setMark, songAt, songNear, splitSong, trimSong } from "../songs.js";
-import { lineLength } from "../flow.js";
-import { isReadable, loadShows, saveShow } from "../storage.js";
+import { endOf, flowing, secondsAt, timeAtSecond } from "../flow/flow.js";
+import { addSong, fileSecond, fillSongs, isJoined, linesAfter, marksIn, mixed, isRightFile, relinkSong, setMark, songAt, songNear, splitSong, trimSong } from "../music/songs.js";
+import { lineLength } from "../flow/flow.js";
+import { isReadable, loadShows, saveShow } from "../show/storage.js";
 
 const song = (id, t, d) => ({ id, type: "song", name: `${id}.mp3`, t, d });
 // 노래(0~10, 안에 이동 둘) → 대사(10~14) → 노래(14~24, 안에 이동 하나)

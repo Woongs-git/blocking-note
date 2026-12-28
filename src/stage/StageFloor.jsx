@@ -1,6 +1,6 @@
 import Hall from "./Hall.jsx";
-import { stageScale } from "../model/camera.js";
-import { gridLines, numberEvery, wingsOf } from "../model/stage.js";
+import { stageScale } from "../model/stage/camera.js";
+import { gridLines, numberEvery, wingsOf } from "../model/stage/stage.js";
 
 // 무대 바닥 그림. grid는 격자 한 칸의 크기(미터), 0이면 긋지 않는다. back은 보여 줄 백스테이지의 깊이(미터). numbered는 아래쪽에 객석 대신 미터 숫자를 적을지(공연 화면에는 자가 있어서 적지 않는다). scale은 1미터가 그림에서 몇 칸인지. 확대하면 커진다
 const numberStep = (width) => (width > 24 ? 4 : width < 8 ? 1 : 2);

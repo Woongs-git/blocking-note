@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { applyChange, undoChange } from "../model/history.js";
-import { totalOf } from "../model/flow.js";
-import { groupOf } from "../model/show.js";
-import { nowIn, readView } from "../model/view.js";
+import { applyChange, undoChange } from "../model/show/history.js";
+import { totalOf } from "../model/flow/flow.js";
+import { groupOf } from "../model/show/show.js";
+import { nowIn, readView } from "../model/show/view.js";
 
 // 보던 곳은 공연의 내용이 아니라서 따로 둔다. sessionStorage는 새로고침해도 남고, 탭을 닫으면 사라진다
 const viewKey = (show) => `blocking-note-view-${show.id}`;

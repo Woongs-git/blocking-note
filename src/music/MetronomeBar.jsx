@@ -1,6 +1,6 @@
 import IconButton from "../common/IconButton.jsx";
-import { BPM, readBpm, readFirstBeat } from "../model/metronome.js";
-import { fullOf } from "../model/songs.js";
+import { BPM, readBpm, readFirstBeat } from "../model/music/metronome.js";
+import { fullOf } from "../model/music/songs.js";
 
 // "음악" 앞의 ▸를 누르면 음악 줄 바로 아래에 나오는 작은 줄. 노래마다 빠르기와 첫 박 자리를 정한다. 숫자는 Enter를 누르거나 칸을 떠날 때 바뀐다
 const NUDGE = 0.05; // 초. 첫 박을 한 번에 옮기는 만큼. 누르는 손은 귀보다 조금 늦어서 다듬을 수 있어야 한다

@@ -1,4 +1,4 @@
-import { isEnter } from "../model/keys.js";
+import { isEnter } from "../model/common/keys.js";
 
 // 이름 하나를 적는 작은 칸. 그룹, 배역, 대도구 이름에 함께 쓴다
 export default function InlineForm({ label, start = "", button, onSubmit, onClose }) {

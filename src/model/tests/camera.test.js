@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FULL, fitView, moveView, rulerMarks, stageScale, viewSize, zoomAt, zoomToBox } from "../camera.js";
+import { FULL, fitView, moveView, rulerMarks, stageScale, viewSize, zoomAt, zoomToBox } from "../stage/camera.js";
 
 const stage = { width: 12, depth: 8 }; // 1미터가 62.5칸, 전체 그림은 1280 x 650칸
 const spot = (view, x, y) => ({ x: x * 62.5 * view.zoom - view.x, y: 500 - y * 62.5 * view.zoom - view.y }); // 화면에서 보이는 자리

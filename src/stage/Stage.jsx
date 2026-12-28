@@ -4,16 +4,15 @@ import Piece, { PIECE_COLOR, PieceHandles, PieceSketch } from "./Piece.jsx";
 import StageFloor from "./StageFloor.jsx";
 import Rulers from "./Ruler.jsx";
 import { ViewTools } from "./StageZoom.jsx";
-import { pathOf, positionAt } from "../model/act.js";
+import { pathOf, positionAt } from "../model/stage/act.js";
 import { KEYS } from "../common/keys.js";
 import { listenWheel } from "../common/wheel.js";
-import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/camera.js";
-import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow.js";
-import { isTextField } from "../model/keys.js";
-import { distance, finishPath, isBehind, pointAlong, trimEnd } from "../model/path.js";
-import { boxPiece, fullPiece, isHandleBelow, movePiece, outlinePiece, readyPiece, resizePiece, sizeText, snapPoint, turnPiece } from "../model/piece.js";
-import { isCommand } from "../model/keys.js";
-import { BACK, clamp, clampOffset, clampPoint, idsInBox, positionLabel } from "../model/stage.js";
+import { FULL, fitView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/stage/camera.js";
+import { EPS, endOf, membersOf, moversOf, overlaps } from "../model/flow/flow.js";
+import { isCommand, isTextField } from "../model/common/keys.js";
+import { distance, finishPath, isBehind, pointAlong, trimEnd } from "../model/stage/path.js";
+import { boxPiece, fullPiece, isHandleBelow, movePiece, outlinePiece, readyPiece, resizePiece, sizeText, snapPoint, turnPiece } from "../model/stage/piece.js";
+import { BACK, clamp, clampOffset, clampPoint, idsInBox, positionLabel } from "../model/stage/stage.js";
 
 const DRAG_PIXELS = 5; // 이보다 적게 움직이면 클릭
 const POINT_GAP = 0.1; // 길에 점을 찍는 간격(미터)

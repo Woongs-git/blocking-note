@@ -190,6 +190,9 @@ export function insertAtLine(items, old, added, at) {
   return closeHole(result, newEnd, Math.max(...old.map(endOf)));
 }
 
+// t가 대사(지문, 음향·조명도)가 시작하는 때인지
+export const isLineStart = (items, t) => items.some((i) => i.type === "line" && Math.abs(i.t - t) < EPS);
+
 // line과 함께 하는 같은 말. 말하는 사람들이 people과 똑같을 때만 찾는다
 export function sameWords(items, line, people) {
   const found = items.filter(

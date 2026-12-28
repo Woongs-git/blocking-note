@@ -58,13 +58,19 @@ React, Vite, SVG, Vitest를 썼습니다. 대본 PDF는 pdf.js로 브라우저 �
 | 위치 | 맡는 일 |
 |---|---|
 | `src/pages/` | 공연 목록, 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 단축키(`useShortcuts.js`) |
-| `src/stage/` | 무대, 대도구, 말풍선, 자. 그린 길을 이동 막대로 바꾸기(`createDraw.js`) |
-| `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 대사 칸, 재생(`usePlayback.js`, 시간을 세는 `startPlaying.js`) |
+| `src/stage/` | 무대, 대도구, 말풍선, 자. 그린 길을 이동 막대로 바꾸기(`createDraw.js`), 대도구에 하는 일(`createPieceActions.js`) |
+| `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 막대 끌기(`useBarDrag.js`), 대사 칸, 재생(`usePlayback.js`, 시간을 세는 `startPlaying.js`) |
 | `src/script/` | 대본 칸, 대본 넣기, PDF 읽기 |
 | `src/music/` | 음악 창, 파형, 음악 파일 보관(`musicStore.js`), 소리 틀기(`useMusic.js`), 음악 막대에 하는 일(`createSongActions.js`) |
 | `src/cast/` | 배역 줄, 배역 넣기, 그룹 구성원 |
 | `src/common/` | 버튼, 창, 이름 칸처럼 여러 곳에서 함께 쓰는 것 |
-| `src/model/` | 화면을 모르는 계산 규칙. 무대 `stage.js`, 길 `path.js`, 막대 `flow.js`, 노래 `songs.js`, 대본 `script.js`, 공연 `show.js`, 저장 `storage.js` 등 |
+| `src/model/` | 화면을 모르는 계산 규칙. 위의 폴더와 같은 이름으로 묶었다 |
+| `src/model/stage/` | 무대 `stage.js`, 길 `path.js`, 어떤 순간의 자리 `act.js`, 대도구 `piece.js`, 확대 `camera.js`, 말풍선 `bubble.js`, 객석 `seats.js` |
+| `src/model/flow/` | 막대 `flow.js`, 지문과 음향 `notes.js`, 재생을 따라가기 `follow.js`, 칸의 크기 `panel.js` |
+| `src/model/music/` | 노래 막대 `songs.js`, 시간 `music.js`, 메트로놈 `metronome.js`, 파형 `wave.js` |
+| `src/model/script/` | 대본 나누기 `script.js`, PDF의 글자 `pdfText.js` |
+| `src/model/show/` | 공연 `show.js`, 저장 `storage.js`, 여러 탭 `shows.js`, 내보내기 `showFile.js`, 되돌리기 `history.js`, 보던 곳 `view.js` |
+| `src/model/common/` | 자판 `keys.js`, 설정 `settings.js`, 화면 모드 `theme.js` |
 | `src/model/tests/` | 계산 규칙의 테스트 |
 | `src/styles.css` | 색과 모양 |
 | `docs/` | 설계 문서와 계획서 |

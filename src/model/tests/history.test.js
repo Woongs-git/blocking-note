@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line, showWith } from "./fixtures.js";
-import { applyChange, undoChange } from "../history.js";
+import { applyChange, undoChange } from "../show/history.js";
 
 test("되돌리면 고친 장과 지금으로 돌아간다", () => {
   const first = { show: showWith([]), actIndex: 0, now: 2, past: [] };

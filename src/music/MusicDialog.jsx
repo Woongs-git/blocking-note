@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "../common/Modal.jsx";
-import { timeAtSecond } from "../model/music.js";
-import { fileOf } from "../model/songs.js";
+import { timeAtSecond } from "../model/flow/flow.js";
+import { fileOf } from "../model/music/songs.js";
 import { musicLength, readMusic, saveMusic } from "./musicStore.js";
 
 // 노래를 넣는 창. song이 있으면 파일이 없어진 그 노래의 파일을 다시 고른다. fits(길이): 그 노래에 맞는 파일인지

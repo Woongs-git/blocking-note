@@ -1,5 +1,5 @@
 // 공연들을 브라우저 저장소에 넣고 꺼낸다
-import { isShape } from "./piece.js";
+import { isShape } from "../stage/piece.js";
 import { stageProblem } from "./show.js";
 
 export const KEY = "blocking-note-shows"; // 첫 앱의 기록은 "blocking-note"에 그대로 있다

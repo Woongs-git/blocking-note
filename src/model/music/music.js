@@ -1,7 +1,5 @@
 // 노래의 시간(초)과 막대의 때를 잇는다. 파일은 musicStore.js가 따로 갖고 있다
-import { secondsAt, timeAtSecond } from "./flow.js";
-
-export { secondsAt, timeAtSecond };
+import { secondsAt } from "../flow/flow.js";
 
 const DRIFT = 0.1; // 초. 이보다 조금 어긋난 것은 눈에 띄지 않는다
 // heard: 지금 들리는 소리의 때. 화면의 때(now)와 어긋나면 소리에 맞춘다. 소리가 안 나면 null
@@ -28,4 +26,4 @@ export function ticksOf(length, step, from = 0) {
 export const clockText = (seconds) => lengthText(Math.floor(seconds + 0.001)); // 소수 계산이 아주 조금 모자라도 그 초로 본다
 
 // 75 → "1:15"
-export const lengthText = (seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+const lengthText = (seconds) => `${Math.floor(Math.round(seconds) / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;

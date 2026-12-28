@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { endOf } from "../model/flow.js";
-import { secondsAt, timeAtSecond } from "../model/music.js";
-import { fileOf, fileSecond, isRightFile, songAt } from "../model/songs.js";
+import { endOf } from "../model/flow/flow.js";
+import { secondsAt, timeAtSecond } from "../model/flow/flow.js";
+import { fileOf, fileSecond, isRightFile, songAt } from "../model/music/songs.js";
 import { musicLength, readMusic, readWave } from "./musicStore.js";
 
 // 지금 장의 노래들을 틀고 멈추는 곳. songs: 노래 막대들

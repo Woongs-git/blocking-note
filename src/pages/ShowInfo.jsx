@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import Modal from "../common/Modal.jsx";
 import StageFloor from "../stage/StageFloor.jsx";
-import { FULL, viewBox } from "../model/camera.js";
-import { stageProblem } from "../model/show.js";
-import { wingsOf } from "../model/stage.js";
+import { FULL, viewBox } from "../model/stage/camera.js";
+import { stageProblem } from "../model/show/show.js";
+import { wingsOf } from "../model/stage/stage.js";
 
 const FIRST_ROLES = ["연출", "음악감독", "안무"];
 const ROLES = ["연출", "조연출", "음악감독", "안무", "무대감독", "무대디자인", "조명디자인", "음향디자인", "의상디자인", "극작"];

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { beatsIn, readBpm, readFirstBeat } from "../metronome.js";
+import { beatsIn, readBpm, readFirstBeat } from "../music/metronome.js";
 
 test("메트로놈은 노래의 처음부터 같은 간격으로 울린다", () => {
   expect(beatsIn({ bpm: 120 }, 0, 1.2).map((b) => b.at)).toEqual([0, 0.5, 1]);

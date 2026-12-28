@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import IconButton from "../common/IconButton.jsx";
-import { NOTE_KINDS } from "../model/notes.js";
-import { isEnter } from "../model/keys.js";
-import { PACES, paceOf } from "../model/path.js";
+import { NOTE_KINDS } from "../model/flow/notes.js";
+import { isEnter } from "../model/common/keys.js";
+import { PACES, paceOf } from "../model/stage/path.js";
 
 const EXAMPLES = { direction: "예: 창밖을 본다", cue: "예: 천둥소리" };
 

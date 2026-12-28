@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { THEMES, nextTheme, readTheme, saveTheme } from "../theme.js";
+import { THEMES, nextTheme, readTheme, saveTheme } from "../common/theme.js";
 
 const memory = () => {
   const data = new Map();

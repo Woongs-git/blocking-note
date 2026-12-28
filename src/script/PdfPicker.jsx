@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clamp } from "../model/stage.js";
+import { clamp } from "../model/stage/stage.js";
 import { openPdf, pdfProblem, readPdfText } from "./pdf.js";
 
 const PROBLEMS = {

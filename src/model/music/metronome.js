@@ -1,5 +1,5 @@
 // 메트로놈의 계산. 소리는 useMetronome.js가 낸다
-import { clamp } from "./stage.js";
+import { clamp } from "../stage/stage.js";
 
 export const BPM = { min: 30, max: 300, first: 100 }; // 1분에 몇 박
 

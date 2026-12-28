@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Modal from "../common/Modal.jsx";
 import PdfPicker from "./PdfPicker.jsx";
-import { NOTE_KINDS, noteKind } from "../model/notes.js";
-import { addPdfText } from "../model/pdfText.js";
-import { ownerFor, pageNumbers, parseScript } from "../model/script.js";
+import { NOTE_KINDS, noteKind } from "../model/flow/notes.js";
+import { addPdfText } from "../model/script/pdfText.js";
+import { ownerFor, pageNumbers, parseScript } from "../model/script/script.js";
 
 const SAMPLE = "민수: 어디 가?\n지영: 집에.\n(지영, 문 쪽으로 간다)";
 

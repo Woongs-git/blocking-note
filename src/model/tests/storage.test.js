@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { groupMove, line, move, showWith } from "./fixtures.js";
-import { loadShows, peekShows, removeShow, saveAgain, saveShow } from "../storage.js";
+import { loadShows, peekShows, removeShow, saveAgain, saveShow } from "../show/storage.js";
 
 // 브라우저 저장소 흉내. 테스트는 진짜 저장소를 건드리지 않는다
 function memory(values = {}) {

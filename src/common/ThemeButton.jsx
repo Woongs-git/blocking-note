@@ -1,7 +1,7 @@
 import { useState } from "react";
 import IconButton from "./IconButton.jsx";
 import { storage } from "./browserStorage.js";
-import { THEMES, nextTheme, readTheme, saveTheme } from "../model/theme.js";
+import { THEMES, nextTheme, readTheme, saveTheme } from "../model/common/theme.js";
 
 // <html data-theme="studio">처럼 적어 두면 styles.css가 그 색 묶음을 쓴다
 export function showTheme(theme) {

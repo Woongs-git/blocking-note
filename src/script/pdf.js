@@ -1,6 +1,6 @@
 // PDF를 읽는 도구(pdf.js)를 쓰는 곳. 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않는다
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../model/pdfText.js";
+import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../model/script/pdfText.js";
 
 // 한글 글자표. 글자표가 파일에 없는 PDF를 읽을 때 쓴다. 완성본(build)에서는 vite.config.js가 cmaps로 옮겨 둔다
 const cMapPath = import.meta.env.DEV ? "/node_modules/pdfjs-dist/cmaps/" : `${import.meta.env.BASE_URL}cmaps/`;

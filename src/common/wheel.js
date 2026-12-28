@@ -1,4 +1,4 @@
-import { clamp } from "../model/stage.js";
+import { clamp } from "../model/stage/stage.js";
 
 // 트랙패드와 마우스 휠을 한 가지 방식으로 받는다
 //   onPinch(factor, e): 두 손가락 벌리기나 ⌘(Ctrl)+휠. factor가 1보다 크면 크게

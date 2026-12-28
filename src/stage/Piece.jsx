@@ -1,6 +1,6 @@
 export const PIECE_COLOR = "#8a6a3a"; // 대도구의 막대와 길. 배역의 색과 겹치지 않는 나무색
 
-import { labelSpot } from "../model/piece.js";
+import { labelSpot } from "../model/stage/piece.js";
 
 // 무대 위의 대도구 그림
 function Shape({ piece, scale, ...rest }) {

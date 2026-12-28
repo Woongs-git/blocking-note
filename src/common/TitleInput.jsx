@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { isEnter } from "../model/keys.js";
+import { isEnter } from "../model/common/keys.js";
 
 // 바로 고치는 제목 칸. Enter를 누르거나 다른 곳을 누르면 저장하고, Esc면 그만둔다.
 export default function TitleInput({ title, autoFocus = false, onSave, onDone }) {

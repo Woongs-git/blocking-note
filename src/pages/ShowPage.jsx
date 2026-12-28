@@ -19,22 +19,22 @@ import Stage from "../stage/Stage.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
 import { settings } from "../common/browserStorage.js";
-import { pathOf, positionAt } from "../model/act.js";
-import { EPS, lineLength, membersOf, moveItems, movesAtLine, nextSpeed, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow.js";
-import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/panel.js";
-import { isSong, linesAfter, mixed, songNear } from "../model/songs.js";
-import { NOTE_KINDS, moveNote } from "../model/notes.js";
-import { finishPath, isBehind, keepEnd, moveLength, PACES, paceOf, pathFrom } from "../model/path.js";
-import { snapPoint } from "../model/piece.js";
-import { insertScript, removeRows } from "../model/script.js";
+import { pathOf, positionAt } from "../model/stage/act.js";
+import { EPS, lineLength, membersOf, moveItems, nextSpeed, sameWords, speedText, stopAfter, stopBefore, totalOf } from "../model/flow/flow.js";
+import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/flow/panel.js";
+import { isSong, linesAfter, mixed, songNear } from "../model/music/songs.js";
+import { NOTE_KINDS, moveNote } from "../model/flow/notes.js";
+import { isBehind, moveLength, PACES } from "../model/stage/path.js";
+import { insertScript, removeRows } from "../model/script/script.js";
 import {
-  addAct, addEnsemble, addGroup, addPeople, addSetPiece, cleanStaff, editAct, ownItems, placePiece, removeAct, removePeople, removeSetPiece, reshapePiece,
+  addAct, addEnsemble, addGroup, addPeople, cleanStaff, editAct, ownItems, removeAct, removePeople,
   renameGroup, renamePerson, resizeStage, sameMembers, setMembers, setStarts, ungroup, updateSetPiece,
-} from "../model/show.js";
-import { BACK, clampOffset, positionLabel, readGridSize } from "../model/stage.js";
+} from "../model/show/show.js";
+import { BACK, clampOffset, positionLabel, readGridSize } from "../model/stage/stage.js";
 import { newId } from "../common/newId.js";
 import { usePlayback } from "../flow/usePlayback.js";
 import { createDraw } from "../stage/createDraw.js";
+import { createPieceActions } from "../stage/createPieceActions.js";
 import { createSongActions } from "../music/createSongActions.js";
 import { useEditor } from "./useEditor.js";
 import { KEYS } from "../common/keys.js";
@@ -52,20 +52,13 @@ const GRID_SIZE_KEY = "blocking-note-grid-size";
 const PANEL_KEY = "blocking-note-script-panel";
 const FLOW_KEY = "blocking-note-flow-panel";
 
-const PIECE_NAMES = { box: "네모", round: "원", free: "모양" };
-const DRAW_GUIDE = {
-  box: "끌기: 네모 그리기 / 누르기: 가로 2m, 깊이 1m로 놓기",
-  round: "끌기: 원 그리기 / 누르기: 지름 2m로 놓기",
-  free: "끌기: 자유롭게 그리기 / 누르기: 꼭짓점 추가 (처음 점을 다시 누르면 완성)",
-};
-
 const MANY_ROWS = `Shift, ${KEYS.command}+클릭: 여러 줄 선택`;
 const PLACE_GUIDE = `${KEYS.command}+끌기: 시작 자리 이동`;
 
 const countOf = (items, type) => items.filter((i) => i.type === type).length;
 
 // 막대를 넣고 고치고 옮기는 방법. 노래가 나오는 동안에는 다른 막대가 밀리지 않는다
-const { insertAtLine, insertItems, moveItem, removeItem, replaceItems, resizeItem } = mixed;
+const { insertItems, moveItem, removeItem, replaceItems, resizeItem } = mixed;
 
 export default function ShowPage({ show: opened, onSave, onLeave }) {
   const editor = useEditor(opened, onSave);
@@ -136,6 +129,11 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     pause();
     setForm(null);
     setDrawing(null);
+  }
+
+  function openDialog(next) {
+    settle();
+    setDialog(next);
   }
 
   function changeGridSize(size) {
@@ -467,8 +465,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
 
   // 고른 사람을 모두 지우기 전에 묻는다. 앙상블을 골랐으면 앙상블 전체. 묻는 창에는 { people, name }을 넘긴다
   function askRemove(people = selected, name = selectedName) {
-    settle();
-    setDialog({ people, name });
+    openDialog({ people, name });
   }
 
   function removeSelected({ people, name }) {
@@ -485,87 +482,11 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   }
 
   // ── 대도구 ──
-  function startDrawing(shape) {
-    settle();
-    setPicked(null);
-    select([]);
-    setDrawing(shape);
-    say(DRAW_GUIDE[shape]);
-  }
-
-  function pickPiece(piece) {
-    setForm(null);
-    if (movingPiece !== piece.id) setMovingPiece(null);
-    select([]);
-    setFreshPiece(null);
-    setPicked({ kind: "piece", id: piece.id });
-    say(`${piece.name} 선택됨. 끌기: 이동 / 귀퉁이: 크기 / 동그라미: 방향 / Shift+배역 누르기: 함께 선택`);
-  }
-
-  // piece: 자리, 모양, 크기, 이름. 새 이름표(id)를 달아 놓는다
-  function putPiece(piece) {
-    const id = newId();
-    changeShow((s, i) => addSetPiece(s, i, { ...piece, id }));
-    setDrawing(null);
-    pickPiece({ ...piece, id });
-    return id;
-  }
-
-  function drawPiece(piece) {
-    setFreshPiece(putPiece({ name: PIECE_NAMES[piece.shape], ...piece }));
-    say("대도구 추가함. 이름 입력 후 Enter");
-  }
-
-  // 끌어서 바꾼 대도구. piece는 끌기 전에 보이던 자리의 것이고, reshaped면 손잡이로 크기나 방향을 바꾼 것이다
-  function changePiece(piece, changes, reshaped) {
-    if (reshaped) {
-      const by = { x: (changes.x ?? piece.x) - piece.x, y: (changes.y ?? piece.y) - piece.y };
-      changeShow((s, i) => reshapePiece(s, i, piece.id, changes, by));
-    } else change((s) => placePiece(s.show, s.actIndex, piece.id, changes, s.now));
-    pickPiece(piece);
-    if (!reshaped && act.items.some((i) => i.pieceId === piece.id && i.t < now - EPS)) say(`${piece.name}: 도착 자리 옮김. 처음 자리는 맨 앞에서 이동`);
-  }
-
   // 끌거나 누르면 길이 그려지는 대도구의 id: "이동"을 켰거나, 그 대도구의 이동 막대를 골랐을 때. 배역을 골랐으면 배역이 움직일 차례다
   const pushing = selected.length > 0 ? null : pickedItem?.pieceId ?? (pickedPiece && movingPiece === pickedPiece.id ? movingPiece : null);
-
-  function toggleMoving() {
-    const on = movingPiece !== pickedPiece.id;
-    setMovingPiece(on ? pickedPiece.id : null);
-    say(on ? `${pickedPiece.name} 이동 켜짐. 끌기: 길 그리기 / 갈 곳 누르기: 직선 이동` : `${pickedPiece.name} 이동 꺼짐. 끌기: 자리 이동`);
-  }
-
-  // 대도구가 "지금"부터 움직이는 길. offsets: 잡은 곳에서 얼마나 움직였는지 차례로 적은 것
-  function pushPiece(piece, offsets) {
-    const drawn = finishPath(offsets);
-    if (!drawn) return;
-    const walked = keepEnd(drawn, snapPoint(drawn.at(-1), snap), drawn.at(-1)); // "0.5m 맞춤"이면 도착 자리도 맞춘다
-    setForm(null);
-    const path = pathFrom(positionAt(act, piece.id, now, stage), walked);
-    const redrawn = pickedItem?.pieceId === piece.id ? pickedItem : null; // 막대를 골랐으면 그 길을 다시 그린다
-    const d = moveLength(path, paceOf(redrawn));
-    const fresh = { id: newId(), type: "move", pieceId: piece.id, memo: "", d, path };
-
-    if (act.items.some((i) => i.type === "line" && Math.abs(i.t - now) < EPS)) {
-      // 대사가 시작하는 때면 배역의 길처럼 그 대사에 붙인다. 대사의 때는 밀리지 않는다
-      const { old, at } = movesAtLine(act.items, [piece.id], now);
-      const item = { ...fresh, id: old[0]?.id ?? fresh.id, memo: old[0]?.memo ?? "", d: moveLength(path, paceOf(old[0])) };
-      changeItems((items) => ({ items: insertAtLine(items, old, [item], at), now: at }));
-      setPicked({ kind: "item", id: item.id });
-      return say(`${piece.name}: ${at > now ? "앞 이동이 끝난 뒤 출발" : "이 대사에서 이동. 함께 이동할 인물은 이어서 그리기"}`);
-    }
-    if (redrawn) changeItems((items) => replaceItems(items, [{ ...redrawn, path, d }]));
-    else changeItems((items) => insertItems(items, [fresh], now));
-    setMovingPiece(piece.id);
-    setPicked({ kind: "piece", id: piece.id });
-    say(`${piece.name}: ${redrawn ? "길 다시 그림" : "길 추가함. 동시 이동: 새 막대 선택 후 인물 그리기"}`);
-  }
-
-  function removePiece() {
-    changeShow((s, i) => removeSetPiece(s, i, pickedPiece.id));
-    setPicked(null);
-    say(`${pickedPiece.name}: 대도구와 이동 삭제함. 되돌리기 가능`);
-  }
+  const { startDrawing, pickPiece, copyPiece, drawPiece, changePiece, toggleMoving, pushPiece, removePiece } = createPieceActions(editor, {
+    changeItems, changeShow, settle, closeForm: () => setForm(null), snap, movingPiece, setMovingPiece, setDrawing, setFreshPiece,
+  });
 
   // ── 음악 ──
   const laneWidth = () => window.innerWidth - 130; // 130은 이름 칸과 여백
@@ -575,7 +496,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
   const openedSong = dialog?.songId ? act.items.find((i) => i.id === dialog.songId) : null;
   const metronomeSong = beatOpen ? songNear(act.items, now) : null; // 박자 칸에 나오는 노래. 음악이 없는 장에는 없다
   const songActions = createSongActions(editor, { changeItems, changeShow, settle, music, openedSong, metronomeSong, setFlowSize, wholeUnit });
-  const openSong = (song) => { settle(); setDialog({ songId: song.id }); };
+  const openSong = (song) => openDialog({ songId: song.id });
 
   // ── 장 ──
   function goToAct(index) {
@@ -649,7 +570,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
     single && { shape: "pencil", label: "이름 바꾸기", name: "배역 이름 바꾸기", run: () => setForm({ kind: "renamePerson", id: single.id }) },
     selected.length > 1 && !group && { shape: "group", label: "그룹 만들기", run: () => setForm({ kind: "group", ids: selected }) },
     group && { shape: "pencil", label: "이름 바꾸기", name: "그룹 이름 바꾸기", run: () => setForm({ kind: "renameGroup", id: group.id }) },
-    group && { shape: "group", label: "구성원 바꾸기", run: () => { settle(); setDialog("members"); } },
+    group && { shape: "group", label: "구성원 바꾸기", run: () => openDialog("members") },
     group && { shape: "cut", label: "그룹 풀기", run: dissolveGroup },
     selected.length > 0 && { shape: "trash", label: "삭제", name: `${selectedName} 삭제`, keys: canDeletePeople ? "Delete" : undefined, danger: true, run: () => askRemove() },
   ].filter(Boolean);
@@ -668,7 +589,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
       <header className="bar">
         <IconButton shape="back" name="공연 목록" className="quiet" onClick={onLeave} />
         <TitleInput title={show.title} onSave={(title) => changeShow((s) => ({ ...s, title }))} />
-        <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => { settle(); setDialog("info"); }} />
+        <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => openDialog("info")} />
         <span className="space" />
         <ThemeButton />
         <IconButton shape="undo" name="되돌리기" keys={KEYS.undo} className="quiet" disabled={!editor.canUndo} onClick={goBack} />
@@ -680,7 +601,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
             <button key={a.id} aria-pressed={i === actIndex} onClick={() => goToAct(i)}>{i + 1}장</button>
           ))}
           <IconButton shape="add" name="새 장" onClick={newAct} />
-          {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 삭제`} onClick={() => { settle(); setDialog("deleteAct"); }} />}
+          {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 삭제`} onClick={() => openDialog("deleteAct")} />}
         </nav>
         {panel.hidden ? (
           <IconButton shape="next" name="대본 보기" className="side-closed" onClick={() => setPanel({ ...panel, hidden: false })} />
@@ -696,7 +617,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
               onPickRow={pickRow}
               onPickRows={(rows) => pickItems(rows.flatMap((r) => [...r.lines, ...r.moves]).map((i) => i.id))}
               onPickMove={pickItem}
-              onAdd={() => { settle(); setDialog("script"); }}
+              onAdd={() => openDialog("script")}
               onStartErase={() => { settle(); setPicked(null); select([]); say(""); }}
               onErase={eraseRows}
               onHide={() => setPanel({ ...panel, hidden: true })}
@@ -737,9 +658,9 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
           onToggleBackstage={toggleBackstage}
           adds={
             <>
-              <IconButton shape="person" name="배역 추가" text="배역" onClick={() => { settle(); setDialog("names"); }} />
+              <IconButton shape="person" name="배역 추가" text="배역" onClick={() => openDialog("names")} />
               <IconButton shape="table" name="대도구 추가" text="대도구" aria-pressed={Boolean(drawing)} onClick={() => (drawing ? cancelPick() : startDrawing("box"))} />
-              <IconButton shape="note" name="음악 추가" text="음악" onClick={() => { settle(); setDialog("music"); }} />
+              <IconButton shape="note" name="음악 추가" text="음악" onClick={() => openDialog("music")} />
             </>
           }
         >
@@ -756,10 +677,7 @@ export default function ShowPage({ show: opened, onSave, onLeave }) {
               moving={Boolean(pushing)}
               onMoving={toggleMoving}
               onChange={(changes, key) => changeShow((s, i) => updateSetPiece(s, i, pickedPiece.id, changes), key)}
-              onCopy={() => {
-                const { x, y } = positionAt(act, pickedPiece.id, now, stage);
-                putPiece({ ...pickedPiece, x: x + 0.5, y: y - 0.5 });
-              }}
+              onCopy={copyPiece}
               onRemove={removePiece}
               onCancel={cancelPick}
             />

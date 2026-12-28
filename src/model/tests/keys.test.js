@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { hasOwnUndo, isCommand, isEnter, isTextField, keyNames } from "../keys.js";
+import { hasOwnUndo, isCommand, isEnter, isTextField, keyNames } from "../common/keys.js";
 
 test("한글을 조합하는 중의 Enter는 무시한다", () => {
   expect(isEnter({ key: "Enter", isComposing: false, keyCode: 13 })).toBe(true);

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { stage, path } from "./fixtures.js";
-import { clampPoint, clampOffset, positionLabel, idsInBox, newPersonSpot, resizePoint, wingsOf, gridLines, numberEvery, readGridSize } from "../stage.js";
+import { clampPoint, clampOffset, positionLabel, idsInBox, newPersonSpot, resizePoint, wingsOf, gridLines, numberEvery, readGridSize } from "../stage/stage.js";
 
 test("위치를 실제 미터로 읽는다", () => {
   expect(positionLabel({ x: -7, y: 6 }, stage)).toBe("하수 윙");

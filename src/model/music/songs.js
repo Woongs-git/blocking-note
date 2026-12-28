@@ -1,7 +1,7 @@
 // 노래가 여러 개인 장의 규칙. 노래도 막대다: { id, type: "song", name, t, d }
 // 다듬거나 나눈 노래에는 from(파일의 몇 초부터 트는지), full(파일의 길이, 초), file(파일의 이름표. 없으면 id)이 더 있다. 파일은 자르지 않는다
 // 노래가 나오는 동안은 막대가 박자에 고정되고(anchored), 노래 사이의 대사는 앞이 길어지면 뒤가 밀린다(flowing)
-import { EPS, anchored, endOf, flowing, isRival, secondsAt, tidy, timeAtSecond } from "./flow.js";
+import { EPS, anchored, endOf, flowing, isRival, secondsAt, tidy, timeAtSecond } from "../flow/flow.js";
 
 export const isSong = (item) => item.type === "song";
 export const songsOf = (items) => items.filter(isSong).sort((a, b) => a.t - b.t);
@@ -107,7 +107,7 @@ export const mixed = {
 export const linesAfter = (items, t) => items.some((i) => i.type === "line" && i.t >= startFor(items, t) - EPS);
 
 // 새 노래가 시작할 수 있는 때. 다른 노래가 나오는 중이면 그 노래가 끝난 뒤다
-export function startFor(items, t) {
+function startFor(items, t) {
   const playing = songAt(items, t);
   return playing ? startFor(items, endOf(playing)) : t;
 }

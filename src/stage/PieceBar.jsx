@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import IconButton from "../common/IconButton.jsx";
-import { isEnter } from "../model/keys.js";
-import { MAX_SIZE, MIN_SIZE, fullPiece } from "../model/piece.js";
+import { isEnter } from "../model/common/keys.js";
+import { MAX_SIZE, MIN_SIZE, fullPiece } from "../model/stage/piece.js";
 
 const SHAPES = [["box", "네모"], ["round", "원"], ["free", "직접 그리기"]];
 

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { createSongActions } from "../createSongActions.js";
 import { line, showWith } from "../../model/tests/fixtures.js";
-import { splitSong } from "../../model/songs.js";
+import { splitSong } from "../../model/music/songs.js";
 
 const song = { id: "s1", type: "song", name: "노래", t: 10, d: 20 };
 

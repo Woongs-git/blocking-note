@@ -8,7 +8,7 @@ const GRID = 0.5; // "0.5미터에 맞추기"의 간격
 const TURN = 15;
 
 const round = (n) => Math.round(n * 100) / 100 + 0; // + 0은 -0을 0으로 바꾼다
-export const snapTo = (n) => Math.round(n / GRID) * GRID;
+const snapTo = (n) => Math.round(n / GRID) * GRID;
 export const snapPoint = ({ x, y }, snap) => (snap ? { x: snapTo(x), y: snapTo(y) } : { x, y });
 export const sizeText = ({ w, d }) => `${Math.round(w * 10) / 10} × ${Math.round(d * 10) / 10}m`;
 

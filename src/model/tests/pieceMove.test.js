@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { positionAt } from "../act.js";
+import { positionAt } from "../stage/act.js";
 import { move, path, showWith, stage, times } from "./fixtures.js";
-import { insertItems, movesAtLine, reuseOld } from "../flow.js";
-import { addAct, placePiece, removePeople, removeSetPiece, reshapePiece, resizeStage } from "../show.js";
-import { saveShow, loadShows } from "../storage.js";
+import { insertItems, movesAtLine, reuseOld } from "../flow/flow.js";
+import { addAct, placePiece, removePeople, removeSetPiece, reshapePiece, resizeStage } from "../show/show.js";
+import { saveShow, loadShows } from "../show/storage.js";
 
 const push = (id, pieceId, t, d, ...pts) => ({ id, type: "move", pieceId, t, d, memo: "", path: path(...pts) });
 const desk = { id: "desk", name: "책상", shape: "box", x: 0, y: 4, w: 2, d: 1, angle: 0 };

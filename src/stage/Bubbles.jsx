@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/bubble.js";
-import { endOf, membersOf } from "../model/flow.js";
+import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/stage/bubble.js";
+import { endOf, membersOf } from "../model/flow/flow.js";
 
 const FONT = 10; // styles.css의 .bubble 글자 크기와 같아야 한다
 const LINE = 13; // 줄 높이

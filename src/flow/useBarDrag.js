@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { endOf, snapTime } from "../model/flow/flow.js";
+import { placesFor } from "../model/flow/notes.js";
+import { isSong, songAt, trimmed } from "../model/music/songs.js";
+
+export const LABEL = 104; // 왼쪽 이름 칸의 폭
+export const keyOf = ({ kind, groupId, personId }) => kind ?? groupId ?? personId; // 줄의 이름표
+
+// 누른 때부터 뗄 때까지 손을 따라간다. 막대 밖으로 나가도 놓치지 않는다
+export function follow(e, unit, onMove, onEnd) {
+  const startX = e.clientX;
+  const move = (event) => onMove((event.clientX - startX) / unit, event);
+  const end = (event) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    window.removeEventListener("contextmenu", end);
+    onEnd(event.type !== "pointerup");
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  window.addEventListener("contextmenu", end); // 맥의 Ctrl+클릭. 메뉴가 뜨면 손을 뗀 것을 알 수 없다
+}
+
+// 막대를 끄는 일들: 옮기기, 다른 줄로 옮기기, 길이 바꾸기, 노래 다듬기, 네모로 여럿 잡기
+// 끄는 동안에는 drag와 box로 그림만 바꾸고, 손을 떼면 on으로 시작하는 함수로 알린다
+export function useBarDrag({ show, act, songs, unit, near, picked, pickedItems, scroller, rows, onPickItem, onPickItems, onMoveItem, onMoveItems, onMoveLine, onResizeItem, onTrimSong }) {
+  const [drag, setDrag] = useState(null); // 옮기거나 길이를 바꾸는 중인 막대 { id, t, d }. 다른 줄로 끄는 중이면 down(내려간 픽셀)과 row(놓일 줄)도 있다
+  const [box, setBox] = useState(null); // Shift로 끌어서 그리는 네모 { left, top, width, height }
+  const heldIds = pickedItems.map((i) => i.id); // 함께 잡은 막대들
+
+  // Shift를 누른 채 끌면 네모에 닿은 막대를 모두 잡는다. 끌지 않고 막대를 누르면 그 막대를 더하거나 뺀다
+  function boxPick(e, item) {
+    e.stopPropagation();
+    document.activeElement?.blur(); // 적던 글을 먼저 저장한다
+    const spot = ({ clientX, clientY }) => {
+      const { left, top } = rows.current.getBoundingClientRect();
+      return { x: clientX - left, y: clientY - top };
+    };
+    const start = spot(e);
+    let ids = null; // 아직 끌지 않았으면 null
+    follow(
+      e,
+      unit,
+      (_, event) => {
+        const view = scroller.current.getBoundingClientRect();
+        if (event.clientX > view.right - 20) scroller.current.scrollLeft += 12; // 가려진 곳까지 끌 수 있게
+        else if (event.clientX < view.left + LABEL) scroller.current.scrollLeft -= 12;
+        if (event.clientY > view.bottom - 20) scroller.current.scrollTop += 8;
+        else if (event.clientY < view.top + 30) scroller.current.scrollTop -= 8;
+        const end = spot(event);
+        if (!ids && Math.hypot(end.x - start.x, end.y - start.y) < 5) return;
+        const [left, top] = [Math.min(start.x, end.x), Math.min(start.y, end.y)];
+        const [width, height] = [Math.abs(end.x - start.x), Math.abs(end.y - start.y)];
+        const base = rows.current.getBoundingClientRect();
+        ids = [...rows.current.querySelectorAll("[data-item]")].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left - base.left < left + width && r.right - base.left > left && r.top - base.top < top + height && r.bottom - base.top > top;
+        }).map((el) => el.dataset.item);
+        setBox({ left, top, width, height });
+      },
+      (cancelled) => {
+        setBox(null);
+        if (cancelled) return;
+        if (ids) return onPickItems(ids);
+        if (!item || isSong(item)) return;
+        const held = picked?.kind === "item" ? [picked.id] : heldIds;
+        onPickItems(held.includes(item.id) ? held.filter((id) => id !== item.id) : [...held, item.id]);
+      },
+    );
+  }
+
+  // 함께 잡은 막대 중 하나를 끌면 모두 같은 만큼 옮겨진다
+  function dragHeld(e, item) {
+    e.stopPropagation();
+    const others = act.items.filter((i) => !heldIds.includes(i.id));
+    const first = Math.min(...pickedItems.map((i) => i.t));
+    let by = 0;
+    let moved = false;
+    follow(
+      e,
+      unit,
+      (dt) => {
+        if (Math.abs(dt * unit) > 4) moved = true;
+        if (!moved) return;
+        by = Math.max(-first, snapTime(others, Math.max(0, item.t + dt), { length: item.d, near }) - item.t);
+        setDrag({ held: true, by });
+      },
+      (cancelled) => {
+        setDrag(null);
+        if (cancelled) return;
+        if (!moved) onPickItem(item);
+        else if (by !== 0) onMoveItems(by);
+      },
+    );
+  }
+
+  function dragItem(e, item, onClick = onPickItem, onDrop = onMoveItem) {
+    if (e.button !== 0) return;
+    if (e.shiftKey) return boxPick(e, item);
+    if (heldIds.includes(item.id)) return dragHeld(e, item);
+    e.stopPropagation(); // 뒤의 빈 곳까지 눌린 것으로 보지 않게
+    let t = item.t;
+    let moved = false;
+    let dest; // 놓으면 옮겨 갈 다른 줄. 제 줄이면 없다
+    const box = scroller.current;
+    const [startY, startScroll] = [e.clientY, box.scrollTop];
+    const places = item.type === "line" ? placesFor(show, item) : []; // 글 막대만 다른 줄로 간다
+    follow(
+      e,
+      unit,
+      (by, event) => {
+        const down = places.length > 0 ? event.clientY - startY + box.scrollTop - startScroll : 0;
+        if (Math.abs(by * unit) > 4 || Math.abs(down) > 8) moved = true;
+        if (!moved) return;
+        if (places.length > 0) {
+          const { top, bottom } = box.getBoundingClientRect();
+          if (event.clientY > bottom - 20) box.scrollTop += 8; // 가려진 줄까지 끌 수 있게
+          else if (event.clientY < top + 40) box.scrollTop -= 8;
+          const row = [...rows.current.querySelectorAll("[data-row]")].find((el) => {
+            const r = el.getBoundingClientRect();
+            return event.clientY >= r.top && event.clientY < r.bottom;
+          });
+          dest = row && places.find(({ owner }) => keyOf(owner) === row.dataset.row);
+        }
+        if (dest && Math.abs(by * unit) < 12) by = 0; // 위아래로 끌면 손이 조금 흔들려도 때는 그대로다
+        const others = isSong(item) ? act.items.filter((i) => songAt(songs, i.t) !== item) : act.items; // 노래는 함께 가는 제 안의 막대에 붙지 않는다
+        t = snapTime(others, Math.max(0, item.t + by), { skipId: item.id, length: item.d, near });
+        setDrag({ id: item.id, t, d: item.d, down, row: dest && keyOf(dest.owner) });
+      },
+      (cancelled) => {
+        setDrag(null);
+        if (cancelled) return;
+        if (moved && dest) onMoveLine(item, dest, t);
+        else if (moved && t !== item.t) onDrop(item, t);
+        else onClick(item);
+      },
+    );
+  }
+
+  // 막대의 오른쪽 끝을 끌어 길이를 바꾼다
+  function dragEnd(e, item) {
+    if (e.button !== 0 || e.shiftKey) return; // Shift면 막대를 잡는 것이다
+    e.stopPropagation(); // 막대를 옮기는 것으로 보지 않게
+    let d = item.d;
+    let moved = false;
+    follow(
+      e,
+      unit,
+      (by) => {
+        if (Math.abs(by * unit) > 4) moved = true;
+        if (!moved) return;
+        d = Math.max(0.5, snapTime(act.items, endOf(item) + by, { skipId: item.id, near }) - item.t);
+        setDrag({ id: item.id, t: item.t, d });
+      },
+      (cancelled) => {
+        setDrag(null);
+        if (cancelled) return;
+        if (moved && d !== item.d) onResizeItem(item, d);
+        else onPickItem(item);
+      },
+    );
+  }
+
+  // 노래의 왼쪽 끝(start)이나 오른쪽 끝(end)을 끌어 앞뒤를 덜어 낸다. 덜어 낸 곳은 다시 끌면 돌아온다
+  function dragSongEnd(e, song, side) {
+    if (e.button !== 0 || e.shiftKey) return;
+    e.stopPropagation(); // 노래를 옮기는 것으로 보지 않게
+    const edge = side === "start" ? song.t : endOf(song);
+    let t = edge;
+    follow(
+      e,
+      unit,
+      (by) => {
+        if (t === edge && Math.abs(by * unit) <= 4) return;
+        t = snapTime(act.items, Math.max(0, edge + by), { skipId: song.id, near });
+        setDrag(trimmed(act.items, song, side, t));
+      },
+      (cancelled) => {
+        setDrag(null);
+        if (!cancelled && t !== edge) onTrimSong(song, side, t);
+      },
+    );
+  }
+
+  return { drag, box, heldIds, boxPick, dragItem, dragEnd, dragSongEnd };
+}

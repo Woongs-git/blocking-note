@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { hasOwnUndo, isCommand, isTextField } from "../model/keys.js";
+import { hasOwnUndo, isCommand, isTextField } from "../model/common/keys.js";
 
 // 공연 화면의 단축키. off면(묻는 창이 떠 있으면) 받지 않는다. can...은 지금 그 일을 할 수 있는지
 export function useShortcuts({ off, canCancel, canNudgeStarts, canNudgeItem, onUndo, onCancel, onNudgeStarts, onNudgeItem, onDelete, onSplit, onStep, onPlay }) {

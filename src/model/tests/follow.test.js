@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { leftFor, isInView, speechAt, topFor } from "../follow.js";
+import { leftFor, isInView, speechAt, topFor } from "../flow/follow.js";
 import { groupMove, line, move } from "./fixtures.js";
 
 // 막대 칸: 왼쪽 100은 이름 칸, 폭 1000, 지금 500만큼 넘겨져 있다 → 600부터 1440까지가 편하게 보인다

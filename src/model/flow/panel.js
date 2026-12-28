@@ -1,5 +1,5 @@
 // 대본 칸의 폭(픽셀)과, 숨겼는지
-import { clamp } from "./stage.js";
+import { clamp } from "../stage/stage.js";
 
 export const PANEL = { start: 320, min: 170, stage: 590 }; // stage는 장 색인표, 무대, 도구창에 꼭 남겨 둘 폭
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Modal from "../common/Modal.jsx";
-import { isEnter } from "../model/keys.js";
-import { parseNames } from "../model/show.js";
+import { isEnter } from "../model/common/keys.js";
+import { parseNames } from "../model/show/show.js";
 
 export default function NamesDialog({ onSubmit, onClose }) {
   const [text, setText] = useState("");

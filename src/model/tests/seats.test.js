@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { HALL_DEPTH, ROWS, ROW_GAP, SEAT, aisleX, backWallY, seatRows, wallX } from "../seats.js";
+import { HALL_DEPTH, ROWS, ROW_GAP, SEAT, aisleX, backWallY, seatRows, wallX } from "../stage/seats.js";
 
 const HALF = 375;
 const rows = seatRows(HALF);

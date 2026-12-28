@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FLOW, PANEL, changeUnit, fitUnit, unitFor, dragFlow, flowHeight, panelWidth, readFlow, readPanel } from "../panel.js";
+import { FLOW, PANEL, changeUnit, fitUnit, unitFor, dragFlow, flowHeight, panelWidth, readFlow, readPanel } from "../flow/panel.js";
 
 test("대본 칸은 버튼이 들어갈 만큼은 넓고, 무대가 보일 만큼만 넓어진다", () => {
   expect(panelWidth(400, 1280)).toBe(400);

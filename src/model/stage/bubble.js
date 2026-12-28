@@ -1,5 +1,5 @@
 // 무대 위 말풍선: 누구의 말을, 몇 줄로, 어느 쪽에 띄울지 정한다
-import { EPS, endOf, membersOf } from "./flow.js";
+import { EPS, endOf, membersOf } from "../flow/flow.js";
 import { clamp } from "./stage.js";
 
 // 한글은 한 칸, 영어·숫자·빈칸·문장 부호는 반 칸쯤 차지한다

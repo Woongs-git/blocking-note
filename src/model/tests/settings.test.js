@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lazyStorage, settingsIn } from "../settings.js";
+import { lazyStorage, settingsIn } from "../common/settings.js";
 
 test("설정을 기억하고, 없으면 null", () => {
   const data = {};

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mergeShows, stillRemoved } from "../shows.js";
+import { mergeShows, stillRemoved } from "../show/shows.js";
 
 const show = (id, updatedAt, title = id) => ({ id, updatedAt, title });
 

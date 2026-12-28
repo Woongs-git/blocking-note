@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { clamp } from "../model/stage.js";
+import { clamp } from "../model/stage/stage.js";
 
 const GAP = 6; // 버튼과 설명 사이, 화면 끝과 설명 사이
 

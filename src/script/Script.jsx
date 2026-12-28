@@ -1,11 +1,11 @@
 import IconButton from "../common/IconButton.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { EPS, membersOf, moversOf } from "../model/flow.js";
-import { pathOf } from "../model/act.js";
-import { isCommand } from "../model/keys.js";
-import { NOTE_KINDS } from "../model/notes.js";
-import { NO_ROWS, pickRows, rowsBetween, scriptRows } from "../model/script.js";
-import { positionLabel } from "../model/stage.js";
+import { EPS, membersOf, moversOf } from "../model/flow/flow.js";
+import { pathOf } from "../model/stage/act.js";
+import { isCommand } from "../model/common/keys.js";
+import { NOTE_KINDS } from "../model/flow/notes.js";
+import { NO_ROWS, pickRows, rowsBetween, scriptRows } from "../model/script/script.js";
+import { positionLabel } from "../model/stage/stage.js";
 
 // 대본 칸. 줄을 누르고 무대에 그리면 그 대사에서 움직인다
 export default function Script({ show, act, now, pickedItem, pickedItems, onPickRow, onPickRows, onPickMove, onAdd, onStartErase, onErase, onHide }) {

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { rulerMarks } from "../model/camera.js";
+import { rulerMarks } from "../model/stage/camera.js";
 
 const DOWN = 12; // 아래 자의 두께. styles.css의 .stage-area와 같다
 const SIDE = 15; // 왼쪽 자의 두께

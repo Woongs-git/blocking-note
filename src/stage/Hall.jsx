@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { HALL_DEPTH, ROWS, aisleX, backWallY, rowY, seatRows, wallX } from "../model/seats.js";
+import { HALL_DEPTH, ROWS, aisleX, backWallY, rowY, seatRows, wallX } from "../model/stage/seats.js";
 
 const TOP = 9; // 무대 끝에서 벽이 시작하는 자리
 const SIDES = [-1, 1]; // 하수 쪽, 상수 쪽

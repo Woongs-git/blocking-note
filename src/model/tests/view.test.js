@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { move, showWith } from "./fixtures.js";
-import { addAct } from "../show.js";
-import { nowIn, readView } from "../view.js";
+import { addAct } from "../show/show.js";
+import { nowIn, readView } from "../show/view.js";
 
 const show = addAct(showWith([move("m", "a", 0, 2)]), "act2");
 

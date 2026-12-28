@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { line, move } from "../../model/tests/fixtures.js";
-import { timeAtSecond, totalOf } from "../../model/flow.js";
-import { splitSong } from "../../model/songs.js";
+import { timeAtSecond, totalOf } from "../../model/flow/flow.js";
+import { splitSong } from "../../model/music/songs.js";
 import { startPlaying } from "../startPlaying.js";
 
 const song = (id, t, d) => ({ id, type: "song", name: `${id}.mp3`, t, d });

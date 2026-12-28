@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { anchored, flowing, insertItems } from "../flow.js";
+import { anchored, flowing, insertItems } from "../flow/flow.js";
 import { line, showWith, times } from "./fixtures.js";
-import { fillKinds, moveNote, noteKind, placesFor } from "../notes.js";
-import { insertScript } from "../script.js";
+import { fillKinds, moveNote, noteKind, placesFor } from "../flow/notes.js";
+import { insertScript } from "../script/script.js";
 
 const cue = (id, t, d, text = id) => ({ ...line(id, null, t, d, text), kind: "cue" });
 const direction = (id, t, d, text = id) => ({ ...line(id, null, t, d, text), kind: "direction" });

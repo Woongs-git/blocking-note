@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { storage } from "../common/browserStorage.js";
-import { fillKinds } from "../model/notes.js";
-import { fillSongs } from "../model/songs.js";
-import { mergeShows, stillRemoved } from "../model/shows.js";
-import { KEY, loadShows, peekShows, removeShow, saveAgain, saveShow } from "../model/storage.js";
+import { fillKinds } from "../model/flow/notes.js";
+import { fillSongs } from "../model/music/songs.js";
+import { mergeShows, stillRemoved } from "../model/show/shows.js";
+import { KEY, loadShows, peekShows, removeShow, saveAgain, saveShow } from "../model/show/storage.js";
 
 // 전에 적은 공연은 지문과 음향·조명이 나뉘어 있지 않아서, 읽을 때 나눈다
 const fill = (stored) => ({ ...stored, shows: stored.shows.map(fillKinds).map(fillSongs) });
