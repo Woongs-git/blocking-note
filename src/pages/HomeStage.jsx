@@ -8,10 +8,10 @@ const WALKS = [
   { name: "왕", color: "#2b6cb0", from: [-130, 445], path: "M-130 445C-40 440 70 410 180 390", wait: 1.8 },
 ];
 
-// 첫 화면의 무대 그림. 진짜 공연이 아니라 앱이 무엇을 하는지 보여 주는 그림이다
+// 공연이 하나도 없을 때의 무대 그림. 앱이 무엇을 하는지 보여 준다
 export default function HomeStage() {
   return (
-    <svg className="home-stage" viewBox="-480 -40 960 920" aria-hidden="true">
+    <svg className="home-stage" viewBox="-640 -30 1280 670" aria-hidden="true">
       <StageFloor stage={STAGE} numbered={false} />
       {WALKS.map(({ name, color, from, path, wait }) => (
         <g key={name} style={{ "--wait": `${wait}s` }}>

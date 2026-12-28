@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import HomeStage from "./HomeStage.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import { api } from "../common/api.js";
 
@@ -63,16 +62,12 @@ export default function Login({ onSignedIn }) {
   }
 
   return (
-    <main className="home">
-      <section className="home-side">
-        <header><img className="logo" src="/icon.svg" alt="" /><ThemeButton /></header>
+    <main className="login">
+      <ThemeButton />
+      <section>
+        <img className="logo" src="/icon.svg" alt="" />
         <h1>블로킹 노트</h1>
-        <p className="about">배우가 언제, 어디로 걷는지<br />무대 위에 그려 두세요</p>
-        <ul className="can-do">
-          <li>동선을 그려서 기록</li>
-          <li>대사와 함께 재생</li>
-          <li>대본 PDF 넣기</li>
-        </ul>
+        <p>배우가 언제, 어디로 걷는지 무대 위에 그려 두세요</p>
         <div className="google-button" ref={google} />
         {config?.testLogin && (
           <form className="starts" onSubmit={testLogin}>
@@ -80,9 +75,9 @@ export default function Login({ onSignedIn }) {
             <button>시험용 로그인</button>
           </form>
         )}
-        <div className="home-notice" role="alert">{message && <p>{message}</p>}</div>
+        <div role="alert">{message && <p className="message">{message}</p>}</div>
+        <p className="can-do">동선을 그려서 기록 · 대사와 함께 재생 · 대본 PDF 넣기</p>
       </section>
-      <HomeStage />
     </main>
   );
 }

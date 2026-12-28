@@ -93,7 +93,7 @@ cd server && uv run pytest
 
 | 위치 | 맡는 일 |
 |---|---|
-| `src/pages/` | 로그인, 공연 목록, 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 서버와 주고받기(`useSync.js`), 지금 누구인지(`useUser.js`), 단축키(`useShortcuts.js`) |
+| `src/pages/` | 로그인과 그 앞의 극장 막(`Theater.jsx`), 공연 목록과 무대 미리보기(`ShowPreview.jsx`), 공연 화면, 공연 정보. 열어 둔 공연(`useEditor.js`), 저장(`useShows.js`), 서버와 주고받기(`useSync.js`), 지금 누구인지(`useUser.js`), 단축키(`useShortcuts.js`) |
 | `src/stage/` | 무대, 대도구, 말풍선, 자. 그린 길을 이동 막대로 바꾸기(`createDraw.js`), 대도구에 하는 일(`createPieceActions.js`) |
 | `src/flow/` | 아래의 막대 칸, 노래 막대(`SongBar.jsx`), 막대 끌기(`useBarDrag.js`), 대사 칸, 재생(`usePlayback.js`, 시간을 세는 `startPlaying.js`) |
 | `src/script/` | 대본 칸, 대본 넣기, PDF 읽기 |

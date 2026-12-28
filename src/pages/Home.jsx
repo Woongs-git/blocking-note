@@ -1,7 +1,9 @@
 import { useState } from "react";
 import HomeStage from "./HomeStage.jsx";
 import ShowInfo from "./ShowInfo.jsx";
+import ShowPreview from "./ShowPreview.jsx";
 import ConfirmDialog from "../common/ConfirmDialog.jsx";
+import ErrorBoundary from "../common/ErrorBoundary.jsx";
 import IconButton from "../common/IconButton.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
@@ -38,7 +40,9 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
   const [removing, setRemoving] = useState(null); // 지울지 묻는 중인 공연
   const [renamingId, setRenamingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [seenId, setSeenId] = useState(null); // 무대에 미리 보여 줄 공연. 마지막으로 마우스를 올린 티켓
   const latestFirst = [...shows].sort((a, b) => b.updatedAt - a.updatedAt);
+  const seen = latestFirst.find((s) => s.id === seenId) ?? latestFirst[0];
 
   async function importFile(e) {
     const file = e.target.files[0];
@@ -54,15 +58,27 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
 
   return (
     <main className="home">
-      <section className="home-side">
-        <header>
-          <img className="logo" src="/icon.svg" alt="" />
-          <span className="account" title={user.name}>{user.name}</span>
-          <button className="quiet logout" onClick={() => onLogout().catch(() => setMessage("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
-          <ThemeButton />
-        </header>
+      <header>
+        <img className="logo" src="/icon.svg" alt="" />
         <h1>블로킹 노트</h1>
-        <p className="about">배우가 언제, 어디로 걷는지<br />무대 위에 그려 두세요</p>
+        <span className="account" title={user.name}>{user.name}</span>
+        <button className="quiet logout" onClick={() => onLogout().catch(() => setMessage("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
+        <ThemeButton />
+      </header>
+
+      {/* 그리다 문제가 생기는 공연이 있어도 목록은 열려 있게 */}
+      {seen ? <ErrorBoundary key={seen.id} fallback={<HomeStage />}><ShowPreview show={seen} /></ErrorBoundary> : <HomeStage />}
+
+      <div className="home-notice" aria-live="polite">
+        {notices.map((notice) => <p key={notice}>{notice}</p>)}
+        {message && <p>{message}</p>}
+        {removed.map((show) => (
+          <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
+        ))}
+        {removed.length === 0 && shows.length === 0 && <p>{EMPTY[listState]}</p>}
+      </div>
+
+      <section className="box-office">
         <div className="starts">
           <button className="main" onClick={() => setCreating(true)}>+ 새 공연</button>
           <label className="file-button" title="내보낸 공연 파일 열기 (기존 공연은 유지)">
@@ -70,26 +86,16 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
             <input type="file" accept=".json,application/json" onChange={importFile} />
           </label>
         </div>
-
-        <div className="home-notice" aria-live="polite">
-          {notices.map((notice) => <p key={notice}>{notice}</p>)}
-          {message && <p>{message}</p>}
-          {removed.map((show) => (
-            <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
-          ))}
-          {removed.length === 0 && shows.length === 0 && <p>{EMPTY[listState]}</p>}
-        </div>
-
-        {shows.length > 0 && <h2>내 공연</h2>}
-        <ul className="shows">
+        <ul className="shows" aria-label="내 공연">
           {latestFirst.map((show) => (
-            <li key={show.id}>
+            <li key={show.id} className={show === seen ? "seen" : undefined} onPointerEnter={() => setSeenId(show.id)} onFocus={() => setSeenId(show.id)}>
               {renamingId === show.id ? (
                 <TitleInput title={show.title} autoFocus onSave={(title) => onRename(show, title)} onDone={() => setRenamingId(null)} />
               ) : (
                 <button className="open" title={detailOf(show)} onClick={() => onOpen(show)}>
                   <b>{show.title}</b>
-                  <small>배역 {show.people.length}명, {show.acts.length}장, {editedAt(show.updatedAt)}</small>
+                  <small>배역 {show.people.length}명 · {show.acts.length}장</small>
+                  <small>{editedAt(show.updatedAt)}</small>
                 </button>
               )}
               <div className="tools">
@@ -101,7 +107,6 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
           ))}
         </ul>
       </section>
-      <HomeStage />
 
       {creating && <ShowInfo show={null} onSave={onCreate} onClose={() => setCreating(false)} />}
       {removing && (

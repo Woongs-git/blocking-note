@@ -5,6 +5,7 @@ import ErrorBoundary from "./common/ErrorBoundary.jsx";
 import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import ShowPage from "./pages/ShowPage.jsx";
+import Theater from "./pages/Theater.jsx";
 import { createShow } from "./model/show/show.js";
 import { copyView } from "./pages/useEditor.js";
 import { useShows } from "./pages/useShows.js";
@@ -40,11 +41,21 @@ function useHash() {
 
 export default function App() {
   const { user, state, signedIn, askAgain, leave } = useUser();
+  const [opening, setOpening] = useState(false); // 방금 로그인해서 막이 열리는 중
   if (state === "checking") return null;
+
+  function enter(user) {
+    setOpening(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    signedIn(user);
+  }
+
   return (
     <>
       {/* key가 바뀌면 처음부터 다시 연다. 다른 계정에 앞 사람의 화면이 남지 않게 */}
-      {user ? <Shows key={user.id} user={user} onExpired={askAgain} onLogout={leave} /> : <Login onSignedIn={signedIn} />}
+      {user && <Shows key={user.id} user={user} onExpired={askAgain} onLogout={leave} />}
+      {(!user || opening) && (
+        <Theater opening={Boolean(user)} onOpened={() => setOpening(false)}><Login onSignedIn={enter} /></Theater>
+      )}
       <ButtonTip />
     </>
   );
