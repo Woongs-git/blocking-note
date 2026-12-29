@@ -112,7 +112,6 @@ cd server && uv run pytest
 | `src/styles.css` | 색과 모양 |
 | `server/app/` | 서버. 로그인 `login.py`, 공연 저장 `shows.py`, 표 `db.py`, 설정 `settings.py`, 모두 모으기 `main.py` |
 | `Dockerfile`, `server/compose.yaml` | 앱의 이미지 만들기, 앱과 MySQL 함께 켜기 |
-| `docs/` | 설계 문서와 계획서 |
 
 ## 써 보고 바꾼 것
 
