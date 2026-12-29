@@ -81,3 +81,9 @@ export function chooseSide(size, moments, gap, bounds) {
     }, 0);
   return SIDES.reduce((best, side) => (hidden(side) < hidden(best) - 1 ? side : best));
 }
+
+// 지문을 적을 높이(글자 밑줄의 y). 보이는 범위(top)의 위쪽이고, "업" 글자(label)와 겹치면 그 바로 아래다
+export function noteY(top, label) {
+  const y = top + 32;
+  return y > label - 20 && y < label + 24 ? label + 30 : y;
+}

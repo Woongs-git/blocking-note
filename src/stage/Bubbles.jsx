@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/stage/bubble.js";
+import { bubbleSpot, chooseSide, noteY, pageAt, pagesOf, speechAt, textWidth, wrapText } from "../model/stage/bubble.js";
 import { endOf, membersOf } from "../model/flow/flow.js";
+import { upLabelY } from "./StageFloor.jsx";
 
 const FONT = 16; // styles.css의 .bubble 글자 크기와 같아야 한다
 const LINE = 20; // 줄 높이
@@ -14,7 +15,8 @@ const SAMPLES = 12; // 대사 하나를 이만큼 나눠서 본다. 드문드문
 // scale과 backstage는 spotAt, walkDots의 답을 바꾸는 값이다
 export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, walkDots, dotSize, view, faded }) {
   const { bubbles, notes } = speechAt(act.items, at);
-  const bounds = { left: view.x + 4, right: view.x + view.width - 4, top: view.y + 40, bottom: view.y + view.height - 4 }; // 지금 보이는 범위
+  const noteAt = noteY(view.y, upLabelY(show.stage, scale));
+  const bounds = { left: view.x + 4, right: view.x + view.width - 4, top: noteAt + 8, bottom: view.y + view.height - 4 }; // 지금 보이는 범위
   const ownerOf = (line) => show.groups.find((g) => g.id === line.groupId) ?? show.people.find((p) => p.id === line.personId);
 
   const middle = (ids, t) => {
@@ -64,7 +66,7 @@ export default function Bubbles({ show, act, scale, backstage, now, at, spotAt, 
 
   return (
     <g className="bubbles" opacity={faded ? 0.3 : 1}>
-      {notes.length > 0 && <text className="stage-note" x={view.x + view.width / 2} y={view.y + 32}>{wrapText(notes.map((n) => n.text).join(" · "), 38, 1)[0]}</text>}
+      {notes.length > 0 && <text className="stage-note" x={view.x + view.width / 2} y={noteAt}>{wrapText(notes.map((n) => n.text).join(" · "), 38, 1)[0]}</text>}
       {placed.map(({ id, rows, name, speakers, side, color, box }) => (
         <g key={id} className="bubble" stroke={color}>
           <rect {...box} rx="5" />

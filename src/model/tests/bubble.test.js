@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bubbleSpot, chooseSide, pageAt, pagesOf, speechAt, wrapText } from "../stage/bubble.js";
+import { bubbleSpot, chooseSide, noteY, pageAt, pagesOf, speechAt, wrapText } from "../stage/bubble.js";
 import { line } from "./fixtures.js";
 
 test("긴 대사는 띄어쓴 곳에서 줄을 나누고, 넘치면 …으로 줄인다", () => {
@@ -50,4 +50,10 @@ test("위아래로 피할 수 없으면 비스듬히 띄워서 걷는 길을 비
   const above = { x: -60, y: 80, width: 200, height: 30 };
   const toRight = { x: 60, y: 130, width: 30, height: 30 };
   expect(chooseSide(size, [{ at, others: [...road, above, toRight] }], 20, bounds)).toBe("down-right");
+});
+
+test("지문은 위쪽에 뜨고, '업' 글자와 겹치면 그 아래로 내려온다", () => {
+  expect(noteY(-100, 50)).toBe(-68); // 글자가 멀리 있으면 제자리
+  expect(noteY(-100, -78)).toBe(-48); // 기본 화면. 글자 바로 아래
+  expect(noteY(-100, -140)).toBe(-68); // 확대해서 글자가 화면 밖에 있다
 });

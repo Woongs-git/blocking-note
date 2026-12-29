@@ -5,6 +5,9 @@ import { gridLines, numberEvery, wingsOf } from "../model/stage/stage.js";
 // 무대 바닥 그림. grid는 격자 한 칸의 크기(미터), 0이면 긋지 않는다. back은 보여 줄 백스테이지의 깊이(미터). numbered는 아래쪽에 객석 대신 미터 숫자를 적을지(공연 화면에는 자가 있어서 적지 않는다). scale은 1미터가 그림에서 몇 칸인지. 확대하면 커진다
 const numberStep = (width) => (width > 24 ? 4 : width < 8 ? 1 : 2);
 
+// "업" 글자의 높이. 지문이 이 글자를 피한다
+export const upLabelY = (stage, scale) => 500 - stage.depth * scale - 8;
+
 export default function StageFloor({ stage, back = 0, grid = 1, scale = stageScale(stage), numbered = true }) {
   const width = stage.width * scale;
   const height = stage.depth * scale;
@@ -48,7 +51,7 @@ export default function StageFloor({ stage, back = 0, grid = 1, scale = stageSca
       {!numbered && <Hall half={(stage.width / 2) * stageScale(stage)} zoom={scale / stageScale(stage)} />}
       <text x={-width / 2 - left / 2} y="490">하수</text>
       <text x={width / 2 + right / 2} y="490">상수</text>
-      <text x="0" y={top - 8}>업 (무대 안쪽)</text>
+      <text x="0" y={upLabelY(stage, scale)}>업 (무대 안쪽)</text>
       <text x="0" y={numbered ? 564 : 524}>다운 (객석 쪽){numbered && " · 숫자는 미터"}</text>
       {numbered && numbers.map((x) => <text key={x} x={x * scale} y="530">{x}</text>)}
       {numbered && numbers.slice(1).map((x) => <text key={-x} x={-x * scale} y="530">{x}</text>)}
