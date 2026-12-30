@@ -1,6 +1,6 @@
 // PDF를 읽는 도구(pdf.js)를 쓰는 곳. 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않는다
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../model/script/pdfText.js";
+import { emptyPages, isUnreadable, joinPages, markCuts, pageLines, seenText } from "../model/script/pdfText.js";
 
 // 한글 글자표. 글자표가 파일에 없는 PDF를 읽을 때 쓴다. 완성본(build)에서는 vite.config.js가 cmaps로 옮겨 둔다
 const cMapPath = import.meta.env.DEV ? "/node_modules/pdfjs-dist/cmaps/" : `${import.meta.env.BASE_URL}cmaps/`;
@@ -26,9 +26,8 @@ export async function readPdfText(pdf, from, to, names) {
   for (let n = from; n <= to; n++) {
     const page = await pdf.getPage(n);
     const { items } = await page.getTextContent();
-    const { fnArray, argsArray } = await page.getOperatorList(); // 종이에 그리는 차례. 글자를 그리는 것(showText)만 모은다
-    const drawn = argsArray.flatMap((args, i) => (fnArray[i] === OPS.showText ? args[0].map((g) => g?.unicode ?? "") : [])).join("");
-    pages.push(pageLines(markCuts(items.filter((item) => item.str !== undefined), drawn)));
+    const { pieces, drawn } = seenText(items, await page.getOperatorList(), OPS);
+    pages.push(pageLines(markCuts(pieces, drawn)));
   }
   const text = joinPages(pages, names);
   const empty = emptyPages(pages, from);

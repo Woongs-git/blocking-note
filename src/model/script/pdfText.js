@@ -5,6 +5,31 @@
 const CUT = "\u2060"; // 빈칸 없이 끝났다. 낱말 가운데서 끊긴 줄일 수 있다
 const WHOLE = "\u2061"; // 빈칸으로 끝났다. 낱말 사이에서 끊긴 줄
 
+const HIDDEN = 3; // 글자를 안 보이게 그리는 방식의 번호
+
+// 눈에 보이는 글자만 남긴다. 필기 앱은 손글씨를 알아본 글자를 PDF에 숨겨 두는데, 틀린 것이 많고 대본도 아니다
+// 조각에는 숨었는지가 적혀 있지 않아서, 숨길 때만 쓴 글꼴로 가려낸다
+// 숨은 글자만 있는 쪽은 스캔한 종이의 글자를 알아본 것이라서 그대로 둔다
+export function seenText(items, { fnArray, argsArray }, OPS) {
+  const shown = []; // 그린 차례대로 [{ font, text, isHidden }]
+  const saved = [];
+  let now = { font: null, isHidden: false };
+  fnArray.forEach((fn, i) => {
+    const args = argsArray[i];
+    if (fn === OPS.save) saved.push(now);
+    else if (fn === OPS.restore) now = saved.pop() ?? now;
+    else if (fn === OPS.setTextRenderingMode) now = { ...now, isHidden: args[0] === HIDDEN };
+    else if (fn === OPS.setFont) now = { ...now, font: args[0] };
+    else if (fn === OPS.showText) shown.push({ ...now, text: args[0].map((g) => g?.unicode ?? "").join("") });
+  });
+  const visible = new Set(shown.filter((s) => !s.isHidden && s.text.trim()).map((s) => s.font));
+  const hidden = new Set(visible.size > 0 ? shown.filter((s) => s.isHidden && !visible.has(s.font)).map((s) => s.font) : []);
+  return {
+    pieces: items.filter((item) => item.str !== undefined && !hidden.has(item.fontName)),
+    drawn: shown.filter((s) => !hidden.has(s.font)).map((s) => s.text).join(""),
+  };
+}
+
 // 조각마다 바로 뒤에 빈칸이 그려져 있는지(spaced) 적는다. pdf.js는 줄 끝의 빈칸을 버려서, 종이에 그려진 글자(drawn)와 나란히 읽어 찾는다
 export function markCuts(pieces, drawn) {
   const source = drawn.normalize("NFKC").replace(/[\u0000-\u001F]/g, " ");

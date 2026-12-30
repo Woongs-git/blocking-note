@@ -470,7 +470,10 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .moves button { padding: 2px 8px; font-size: 12px; border: 0; text-align: left; white-space: normal; }
 .moves button:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--color, var(--soft)) 20%, var(--panel)); }
 
-.modal.script-dialog { width: min(900px, 94vw); max-width: none; }
+.modal.script-dialog { box-sizing: border-box; width: 96vw; max-width: none; height: 95vh; max-height: none; padding: 16px 22px; }
+.script-dialog[open], .script-dialog form { display: flex; flex-direction: column; min-height: 0; }
+.script-dialog form { flex: 1; }
+.script-dialog form > p { margin: 0 0 8px; }
 .pdf-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 10px; }
 .pdf-picker p { flex-basis: 100%; min-height: 1.4em; margin: 0; font-size: 14px; color: var(--soft); }
 .pdf-picker input[type="number"] { width: 68px; padding: 4px 6px; }
@@ -485,11 +488,21 @@ button.icon { display: grid; flex: none; place-items: center; width: 32px; heigh
 .bar .drop-menu p { margin: 0; padding: 5px 12px; font-size: 13px; }
 .bar .drop-menu button + p { margin-top: 5px; border-top: 1px solid var(--line); }
 .file-name { max-width: 200px; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
-.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; height: 40vh; }
+.columns { display: grid; flex: 1; grid-template-columns: 2fr 3fr; gap: 14px; min-height: 0; margin-bottom: 8px; } /* 검토하는 오른쪽이 더 넓다 */
 .columns textarea { resize: none; padding: 10px; font: inherit; color: inherit; line-height: 1.6; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--round); }
 .result { overflow: auto; padding: 10px; background: var(--bg); border-radius: var(--round); }
+.result .cast { margin-bottom: 8px; }
+.result .cast summary { margin-bottom: 6px; font-weight: 700; cursor: pointer; }
+.result .cast div { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 20px; }
 .result p { margin: 0; color: var(--soft); }
 .cue { margin-right: 6px; padding: 1px 6px; font-size: 12px; font-style: normal; border: 1px solid var(--edge); border-radius: 99px; }
+.result .fix { opacity: 0; }
+.result li:hover .fix, .result .fix:focus-visible { opacity: 1; }
+.result .line-editor { padding: 10px; background: var(--glow); border-radius: var(--round); }
+.result .line-editor label { justify-content: flex-start; flex-wrap: nowrap; align-items: baseline; }
+.result .line-editor select { flex: none; width: 170px; max-width: none; }
+.for-all { display: flex; gap: 6px; margin: 4px 0 8px; }
+.doubt { height: auto; padding: 1px 8px; font-size: 12px; font-style: normal; text-align: left; white-space: normal; }
 .result label small { width: 100%; color: var(--soft); }
 .result label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .result select { max-width: 65%; padding: 4px; font: inherit; font-size: 14px; color: inherit; background: var(--button); border: 1px solid var(--edge); border-radius: var(--round); }

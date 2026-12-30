@@ -37,6 +37,7 @@ const ENDED = /[.?!…)）"”]$/; // 문장이 끝난 줄
 const SPOKEN_END = /([요죠어아야까]|구나|거든|[었겠있하]네|[었겠]군)$/; // "어디 가니?"는 물음표로 안다
 const SPOKEN_WORD = /(^|\s)(나는|난|내가|나도|저는|제가|저도|우리는|우린|당신은|너는|넌|네가)(?=\s)/;
 const SCENE = /^[-–—\s]*(제?\s*\d+\s*)?[막장]\s*([-–—.:]|$)/; // "제 2 막", "- 막 -", "1장. 거실"
+const SONG = /^[#[(]?\s*M\s?-?\d+/i; // "M01 새벽의 노래 / 모두", "#M2. 재회". 노래 제목이다
 const PAUSE = /^((긴|짧은|잠시) ?)?(사이|침묵|정적|암전)\.?$/;
 
 // 괄호와 따옴표 속은 빼고, 말하듯 끝난 문장이나 "나는" 같은 말이 있으면 대사다
@@ -94,7 +95,13 @@ function chooseStyle(lines, known) {
 }
 
 // 맥이나 PDF에서 복사한 한글은 "ㅁㅣㄴ"처럼 나뉘어 있을 수 있어서 합친다
-const linesOf = (source) => source.normalize("NFC").split(/\r\n|\r|\n/).map((l) => l.trim());
+function linesOf(source) {
+  const lines = source.normalize("NFC").split(/\r\n|\r|\n/).map((l) => l.trim());
+  // 낱말 사이가 모두 두 칸인 PDF가 있다. 그러면 두 칸은 이름의 표시가 아니라 띄어쓰기라서 한 칸으로 줄인다
+  const spaced = lines.filter((l) => l.includes(" "));
+  const isWide = spaced.filter((l) => l.match(/ {2,}/g)?.length >= 2).length > spaced.length / 2;
+  return isWide ? lines.map((l) => l.replace(/ {2,}/g, " ")) : lines;
+}
 
 // 쪽 번호로 보고 뺀 줄들. 숫자만 있는 대사일 수도 있어서 화면에 알려 준다
 export const pageNumbers = (source) => linesOf(source).filter((line) => PAGE_NUMBER.test(line));
@@ -117,7 +124,7 @@ export function parseScript(source, known = []) {
   function gather(i, isLast = () => false) {
     const found = [];
     let end = i;
-    for (let k = i; k < lines.length && lines[k] && (k === i || !(readName(lines[k]) || /^[(（]/.test(lines[k]))); k += 1) {
+    for (let k = i; k < lines.length && lines[k] && (k === i || !(readName(lines[k]) || /^[(（]/.test(lines[k]) || SONG.test(lines[k]))); k += 1) {
       end = k;
       if (PAGE_NUMBER.test(lines[k])) continue;
       found.push(lines[k]);
@@ -144,6 +151,10 @@ export function parseScript(source, known = []) {
       rows.push({ names: speaker, text: named.text });
     } else if (last && last.names.length === 0 && isOpenAside(last.text)) {
       last.text += ` ${text}`; // 여러 줄에 걸친 괄호
+    } else if (SONG.test(text)) {
+      rows.push({ names: [], text });
+      before = speaker ?? before;
+      speaker = null;
     } else if (waiting) {
       last.text = text;
     } else if (isAside(text) || (isOpenAside(text) && (!speaker || /[.?!…]$/.test(last.text)))) {
@@ -189,9 +200,39 @@ export function ownerFor(show, name, chosen) {
   return exists ? chosen : guessOwner(show, name);
 }
 
+const SURNAMES = "김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허심노하곽성차주우구민나진지엄채원천방공현함변염추도석선설마길연위표명기반왕금옥육인맹제탁국은편용"; // "남학생", "여학생"이 있어서 남과 여는 뺐다
+
+// full이 name과 같은 사람을 적은 이름인지. times: { 이름: 말하는 횟수 }
+function isSamePerson(full, name, times) {
+  const [a, b] = [plain(full), plain(name)];
+  if (b.length >= 2 && a.length === b.length + 1 && a.endsWith(b)) return SURNAMES.includes(a[0]); // "김민수"와 "민수"
+  if (a.length < 4 || a.length !== b.length || times[full] <= times[name]) return false;
+  const [x, y] = [a, b].map((text) => [...text.normalize("NFD")]); // 글자를 첫소리, 홀소리, 받침으로 푼다
+  const wrong = x.filter((sound, i) => sound !== y[i]);
+  return x.length === y.length && wrong.length === 1 && /[\u1161-\u1175]/.test(wrong[0]); // 홀소리 하나만 다르다
+}
+
+// 이름마다 누구인지 정한다. 대본에 나온 다른 이름과 같은 사람이면 "as:그 이름"
+// 고르지 않은 새 이름은 짐작한다. 직접 다른 이름에 묶은 이름으로는 짐작해 묶지 않아서, 서로를 가리키는 일이 없다
+export function ownersFor(show, times, chosen) {
+  const names = Object.keys(times);
+  const pick = (name) => (chosen[name]?.startsWith("as:") ? chosen[name].slice(3) : null);
+  const isPicked = (name) => pick(name) !== null && pick(name) !== name && names.includes(pick(name)) && pick(pick(name)) === null;
+  return Object.fromEntries(names.map((name) => {
+    if (isPicked(name)) return [name, chosen[name]];
+    const owner = ownerFor(show, name, chosen[name]);
+    if (owner !== "new" || chosen[name] === "new") return [name, owner];
+    const same = names.filter((full) => !isPicked(full) && isSamePerson(full, name, times));
+    return [name, same.length === 1 ? `as:${same[0]}` : "new"];
+  }));
+}
+
+export const mainName = (name, owners) => (owners[name]?.startsWith("as:") ? mainName(owners[name].slice(3), owners) : name);
+
 const NOTE_LENGTH = 1; // 지문은 말하는 시간이 없어서, 글이 길어도 짧게 둔다
 
-// 대본을 장의 맨 뒤에 대사 막대로 이어 붙인다. owners: { 이름: 배역이나 그룹의 id | "new" | "note"(지문) }
+// 대본을 장의 맨 뒤에 대사 막대로 이어 붙인다. rows의 kind는 사용자가 지문이나 음향·조명으로 정한 것이고, 없으면 짐작한다
+// owners: { 이름: 배역이나 그룹의 id | "new" | "note"(지문) }
 export function insertScript(show, actIndex, rows, owners, newId) {
   const used = new Set(rows.flatMap((row) => row.names));
   const added = [...used].filter((name) => owners[name] === "new").map((name) => ({ id: newId(), name }));
@@ -209,7 +250,7 @@ export function insertScript(show, actIndex, rows, owners, newId) {
     const text = isNote && row.names.length > 0 ? `${row.names.join(", ")}: ${row.text}` : row.text;
     const line = { type: "line", t, d: isNote ? NOTE_LENGTH : lineLength(text), text };
     t += line.d;
-    return (isNote ? [{ personId: null, kind: noteKind(text, namesIn(next)) }] : speakers).map((who) => ({ id: newId(), ...line, ...who }));
+    return (isNote ? [{ personId: null, kind: row.kind ?? noteKind(text, namesIn(next)) }] : speakers).map((who) => ({ id: newId(), ...line, ...who }));
   });
   return editAct(next, actIndex, (act) => ({ ...act, items: [...act.items, ...items] }));
 }

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
-import { guessOwner, ownerFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script/script.js";
+import { guessOwner, mainName, ownerFor, ownersFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script/script.js";
 
 const said = (text, known) => parseScript(text, known).map(({ names, text: words }) => `${names.join("+")}|${words}`);
 
@@ -232,4 +232,54 @@ test("긴 이름은 아는 배역이거나 두 번 넘게 나오면 이름으로
 test("쌍점 뒤가 비어 있어도 다음 사람의 대사를 가져오지 않는다", () => {
   expect(parseScript("민수:\n지영: 안녕.\n민수: 응.")).toEqual([{ names: ["지영"], text: "안녕." }, { names: ["민수"], text: "응." }]);
   expect(parseScript("민수:\n어디 가?\n지영: 집.")[0]).toEqual({ names: ["민수"], text: "어디 가?" });
+});
+
+test("낱말 사이가 모두 두 칸인 PDF에서, 이름으로 시작하는 지문을 대사로 읽지 않는다", () => {
+  const source = "민수\t오늘  정말  춥다.\n지영\t그러게  말이야.\n\n민수,  천천히  창가로  간다.\n\n지영\t같이  가자.\n\n모두  창밖을  바라본다.\n\n민수\t눈이  온다,  눈!\n\n모두  말없이  서  있다.";
+  expect(said(source, ["민수", "지영"])).toEqual([
+    "민수|오늘 정말 춥다.", "지영|그러게 말이야.", "|민수, 천천히 창가로 간다.", "지영|같이 가자.",
+    "|모두 창밖을 바라본다.", "민수|눈이 온다, 눈!", "|모두 말없이 서 있다.",
+  ]);
+});
+
+test("이름 뒤에만 두 칸을 둔 대본은 그 두 칸으로 이름을 찾는다", () => {
+  expect(said("민수  오늘 정말 춥다.  그렇지?\n지영  그러게 말이야.\n민수  같이 가자.\n지영  응.")).toEqual([
+    "민수|오늘 정말 춥다.  그렇지?", "지영|그러게 말이야.", "민수|같이 가자.", "지영|응.",
+  ]);
+});
+
+test("고른 종류가 있으면 짐작하지 않고 그대로 넣는다", () => {
+  const rows = [{ names: [], text: "멀리서 기차가 지나간다", kind: "cue" }, { names: [], text: "암전", kind: "direction" }, { names: [], text: "암전" }];
+  const items = insertScript(showWith([]), 0, rows, {}, () => crypto.randomUUID()).acts[0].items;
+  expect(items.map((i) => i.kind)).toEqual(["cue", "direction", "cue"]);
+});
+
+test("노래 번호로 시작하는 줄은 제목이라서, 앞뒤의 대사와 묶지 않는다", () => {
+  expect(said("민수: 이제 가야 해.\nM01 새벽의 노래 / 모두\n지영: 잘 가.")).toEqual(["민수|이제 가야 해.", "|M01 새벽의 노래 / 모두", "지영|잘 가."]);
+  expect(said("민수: 이제 가야\n#M2. 새벽의 노래\n지영: 잘 가.")).toEqual(["민수|이제 가야", "|#M2. 새벽의 노래", "지영|잘 가."]);
+  expect(said("민수: 응.\n\n문이 열린다\nM-3 재회")).toEqual(["민수|응.", "|문이 열린다", "|M-3 재회"]);
+  expect(said("민수: 응.\nMC가 온다고?")).toEqual(["민수|응. MC가 온다고?"]);
+});
+
+test("성만 뺀 이름은 같은 사람으로 묶는다", () => {
+  const nobody = { groups: [], people: [] };
+  expect(ownersFor(nobody, { 도윤: 14, 최도윤: 121 }, {})).toEqual({ 도윤: "as:최도윤", 최도윤: "new" });
+  expect(ownersFor(nobody, { 도윤: 3, 최도윤: 5, 박도윤: 5 }, {}).도윤).toBe("new"); // 누구인지 알 수 없다
+  expect(ownersFor(nobody, { 할머니: 3, 외할머니: 5, 학생: 2, 남학생: 2 }, {})).toEqual({ 할머니: "new", 외할머니: "new", 학생: "new", 남학생: "new" }); // 성이 아니다
+});
+
+test("긴 이름에서 홀소리 하나만 다르면 잘못 적은 것으로 보고, 많이 나온 이름으로 묶는다", () => {
+  const nobody = { groups: [], people: [] };
+  expect(ownersFor(nobody, { 에스메랄다: 30, 애스메랄다: 2 }, {})).toEqual({ 에스메랄다: "new", 애스메랄다: "as:에스메랄다" });
+  expect(ownersFor(nobody, { 간호사가: 5, 간호사나: 2, 민서: 5, 민수: 2 }, {})).toEqual({ 간호사가: "new", 간호사나: "new", 민서: "new", 민수: "new" });
+});
+
+test("같은 사람인지 직접 고른 것이 짐작보다 먼저다", () => {
+  const nobody = { groups: [], people: [] };
+  const times = { 도윤: 14, 최도윤: 121, 두목: 3 };
+  expect(ownersFor(nobody, times, { 도윤: "new" }).도윤).toBe("new"); // 따로 둔다
+  expect(ownersFor(nobody, times, { 두목: "as:도윤" })).toEqual({ 도윤: "as:최도윤", 최도윤: "new", 두목: "as:도윤" });
+  expect(ownersFor(nobody, times, { 최도윤: "as:도윤" })).toMatchObject({ 도윤: "new", 최도윤: "as:도윤" }); // 서로를 가리키지 않는다
+  expect(ownersFor(nobody, times, { 두목: "as:없는 이름" }).두목).toBe("new");
+  expect(mainName("두목", { 두목: "as:도윤", 도윤: "as:최도윤", 최도윤: "new" })).toBe("최도윤");
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../script/pdfText.js";
+import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines, seenText } from "../script/pdfText.js";
 
 // 글자 크기가 10인 조각. x, y는 종이 위의 자리이고 y는 위로 갈수록 크다
 const piece = (str, x, y, width = str.length * 10) => ({ str, width, height: 10, transform: [10, 0, 0, 10, x, y] });
@@ -97,4 +97,27 @@ test("쪽마다 다른 장 제목은 남기고, 같은 제목이 되풀이되면
 
 test("글자가 없는 쪽의 번호를 알려 준다", () => {
   expect(emptyPages([["민수: 네"], [], ["", ""]], 5)).toEqual([6, 7]);
+});
+
+// 필기 앱은 손글씨를 알아본 글자를 안 보이게(그리는 방식 3) 숨겨 둔다
+const OPS = { save: 1, restore: 2, setTextRenderingMode: 3, setFont: 4, showText: 5 };
+const draw = (...steps) => ({ fnArray: steps.map(([name]) => OPS[name]), argsArray: steps.map(([, ...args]) => args) });
+const glyphs = (text) => [...text].map((unicode) => ({ unicode }));
+
+test("필기 앱이 숨겨 둔 손글씨는 읽지 않는다", () => {
+  const items = [{ str: "민수: 가자", fontName: "print" }, { str: "여기서 돌기", fontName: "ink" }, { str: "지영: 응", fontName: "print" }];
+  const page = draw(
+    ["setFont", "print", 13], ["showText", glyphs("민수: 가자")],
+    ["save"], ["setTextRenderingMode", 3], ["setFont", "ink", 20], ["showText", glyphs("여기서 돌기")], ["restore"],
+    ["showText", glyphs("지영: 응")],
+  );
+  const { pieces, drawn } = seenText(items, page, OPS);
+  expect(pieces.map((piece) => piece.str)).toEqual(["민수: 가자", "지영: 응"]);
+  expect(drawn).toBe("민수: 가자지영: 응");
+});
+
+test("숨은 글자만 있는 쪽은 글자를 알아본 스캔본이라서 그대로 읽는다", () => {
+  const items = [{ str: "민수: 가자", fontName: "scan" }];
+  const page = draw(["setTextRenderingMode", 3], ["setFont", "scan", 13], ["showText", glyphs("민수: 가자")]);
+  expect(seenText(items, page, OPS)).toEqual({ pieces: items, drawn: "민수: 가자" });
 });

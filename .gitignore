@@ -8,3 +8,7 @@ server/music
 CLAUDE.md
 .claude
 docs
+ai/data
+ai/private
+ai/models
+public/ai
