@@ -2,7 +2,7 @@ import { KEYS } from "../common/keys.js";
 import IconButton from "../common/IconButton.jsx";
 import { GRID_SIZES } from "../model/stage/stage.js";
 
-// 무대 오른쪽 도구창의 보기 도구. 옮기기와 맞추기는 기본 화면에서 벗어났을 때만 나온다
+// 무대 왼쪽 도구창의 보기 도구. 옮기기와 맞추기는 기본 화면에서 벗어났을 때만 나온다
 export function ViewTools({ grid, gridSize, onToggleGrid, onGridSize, backstage, onToggleBackstage, zoom, isHome, tool, onTool, onHome }) {
   return (
     <>

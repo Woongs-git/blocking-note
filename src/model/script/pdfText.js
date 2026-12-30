@@ -127,6 +127,22 @@ export function joinPages(pages, names = []) {
 // 가져온 글(added)을 대본 칸의 글(current)에 넣는다. last는 전에 가져온 글. 직접 적거나 고친 글이 있으면 지우지 않고 뒤에 잇는다
 export const addPdfText = (current, last, added) => (current.trim() && current !== last ? `${current.trimEnd()}\n\n${added}` : added);
 
+// 대본 창의 글과, PDF에서 가져온 기록 { before, after, added }의 목록. 기록이 있어야 잘못 가져온 글을 뺄 수 있다
+export function takePdfText({ text, imports }, added) {
+  const after = addPdfText(text, imports.at(-1)?.added ?? "", added);
+  return { text: after, imports: [...imports, { before: text, after, added }] };
+}
+
+// 마지막으로 가져온 글을 뺀다. 그 뒤에 직접 적은 글은 남기고, 가져온 글을 고쳐서 못 찾으면 가져오기 전으로 돌아간다
+export function dropPdfText({ text, imports }) {
+  const { before, after, added } = imports.at(-1);
+  const rest = imports.slice(0, -1);
+  if (text === after) return { text: before, imports: rest };
+  const at = text.lastIndexOf(added);
+  const left = at < 0 ? before : [text.slice(0, at).trimEnd(), text.slice(at + added.length).trimStart()].filter(Boolean).join("\n\n");
+  return { text: left, imports: rest.filter((one) => left.includes(one.added)) };
+}
+
 // 글자표가 없는 PDF는 글자 대신 알 수 없는 기호가 나온다
 export function isUnreadable(text) {
   const letters = [...text.replace(/\s/g, "")];

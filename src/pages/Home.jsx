@@ -19,17 +19,19 @@ const EMPTY = {
 
 const editedAt = (time) => new Date(time).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
 
-// 공연에 마우스를 올리면 나오는 설명
-const detailOf = ({ title, stage, staff, updatedAt }) =>
-  [title, ...staff.map((s) => `${s.role} ${s.name}`.trim()), `무대 ${stage.width}×${stage.depth}m`, `${editedAt(updatedAt)}에 고침`].join("\n");
+const sizeOf = ({ people, acts }) => `배역 ${people.length}명, ${acts.length}장`;
+
+// 고른 공연의 제목 밑에 적는 것
+const detailOf = (show) =>
+  [sizeOf(show), `무대 ${show.stage.width}×${show.stage.depth}m`, `${editedAt(show.updatedAt)}에 고침`, ...show.staff.map((s) => `${s.role} ${s.name}`.trim())].join(", ");
 
 export default function Home({ user, onLogout, notices, listState, shows, removed, onCreate, onImport, onOpen, onRename, onRemove, onRestore }) {
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState(null); // 지울지 묻는 중인 공연
-  const [renamingId, setRenamingId] = useState(null);
+  const [renaming, setRenaming] = useState(false); // 고른 공연의 이름을 바꾸는 중인지
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState(""); // 하지 못한 일. 다른 색으로 보인다
-  const [seenId, setSeenId] = useState(null); // 무대에 미리 보여 줄 공연. 마지막으로 마우스를 올린 티켓
+  const [seenId, setSeenId] = useState(null); // 목록에서 고른 공연. 없으면 가장 최근에 고친 공연
   const latestFirst = [...shows].sort((a, b) => b.updatedAt - a.updatedAt);
   const seen = latestFirst.find((s) => s.id === seenId) ?? latestFirst[0];
 
@@ -40,61 +42,68 @@ export default function Home({ user, onLogout, notices, listState, shows, remove
     setFailure(show ? "" : NOT_SHOW_FILE);
     if (!show) return;
     onImport(show);
+    setSeenId(show.id);
     const hasMusic = show.acts.some((act) => songsOf(act.items).length > 0);
     setMessage(`‘${show.title}’ 공연 불러옴.${hasMusic ? " 파일에 음악 소리는 없음. 내 계정에 없는 음악은 공연의 음악 막대를 눌러 선택" : ""}`);
   }
 
   return (
     <main className="home">
-      <header>
-        <img className="logo" src="/icon.svg" alt="" />
-        <h1>블로킹 노트</h1>
-        <span className="account" title={user.name}>{user.name}</span>
-        <button className="quiet logout" onClick={() => onLogout().catch(() => setFailure("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
-        <ThemeButton />
-      </header>
-
-      {/* 그리다 문제가 생기는 공연이 있어도 목록은 열려 있게 */}
-      {seen ? <ErrorBoundary key={seen.id} fallback={<HomeStage />}><ShowPreview show={seen} /></ErrorBoundary> : <HomeStage />}
-
-      <div className="home-notice" aria-live="polite">
-        {notices.map((notice) => <p key={notice}>{notice}</p>)}
-        {failure && <p className="bad">{failure}</p>}
-        {message && <p>{message}</p>}
-        {removed.map((show) => (
-          <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
-        ))}
-        {removed.length === 0 && shows.length === 0 && <p>{EMPTY[listState]}</p>}
-      </div>
-
-      <section className="box-office">
-        <div className="starts">
+      <aside>
+        <header>
+          <img className="logo" src="/icon.svg" alt="" />
+          <h1>블로킹 노트</h1>
+          <span className="account" title={user.name}>{user.name}</span>
+          <ThemeButton />
+        </header>
+        <ul className="shows" aria-label="내 공연">
+          {latestFirst.map((show) => (
+            <li key={show.id}>
+              <button aria-current={show === seen} title="두 번 누르기: 공연 열기" onClick={() => setSeenId(show.id)} onDoubleClick={() => onOpen(show)}>
+                <b>{show.title}</b>
+                <small>{sizeOf(show)}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="home-notice" aria-live="polite">
+          {notices.map((notice) => <p key={notice}>{notice}</p>)}
+          {failure && <p className="bad">{failure}</p>}
+          {message && <p>{message}</p>}
+          {removed.map((show) => (
+            <p key={show.id}>‘{show.title}’ 공연 삭제함 <button onClick={() => onRestore(show)}>되살리기</button></p>
+          ))}
+          {removed.length === 0 && shows.length === 0 && <p>{EMPTY[listState]}</p>}
+        </div>
+        <footer>
           <button className="main" onClick={() => setCreating(true)}>+ 새 공연</button>
           <label className="file-button" title="내보낸 공연 파일 열기 (기존 공연은 유지)">
             불러오기
             <input type="file" accept=".json,application/json" onChange={importFile} />
           </label>
-        </div>
-        <ul className="shows" aria-label="내 공연">
-          {latestFirst.map((show) => (
-            <li key={show.id} className={show === seen ? "seen" : undefined} onPointerEnter={() => setSeenId(show.id)} onFocus={() => setSeenId(show.id)}>
-              {renamingId === show.id ? (
-                <TitleInput title={show.title} autoFocus onSave={(title) => onRename(show, title)} onDone={() => setRenamingId(null)} />
+          <button className="quiet" onClick={() => onLogout().catch(() => setFailure("로그아웃 실패. 인터넷 연결 확인"))}>로그아웃</button>
+        </footer>
+      </aside>
+
+      <section className="seen" aria-label="고른 공연">
+        {seen && (
+          <>
+            <div className="seen-bar">
+              {renaming ? (
+                <TitleInput title={seen.title} autoFocus onSave={(title) => onRename(seen, title)} onDone={() => setRenaming(false)} />
               ) : (
-                <button className="open" title={detailOf(show)} onClick={() => onOpen(show)}>
-                  <b>{show.title}</b>
-                  <small>배역 {show.people.length}명 · {show.acts.length}장</small>
-                  <small>{editedAt(show.updatedAt)}</small>
-                </button>
+                <h2>{seen.title}</h2>
               )}
-              <div className="tools">
-                <IconButton shape="pencil" name={`${show.title} 이름 바꾸기`} onClick={() => setRenamingId(show.id)} />
-                <IconButton shape="download" name={`${show.title} 내보내기`} hint="파일로 저장, 음악 소리 제외" onClick={() => { download(show); setMessage(`‘${show.title}’ 공연을 파일로 내보냄. 음악 소리 제외`); }} />
-                <IconButton shape="trash" name={`${show.title} 삭제`} onClick={() => setRemoving(show)} />
-              </div>
-            </li>
-          ))}
-        </ul>
+              <IconButton shape="pencil" name="이름 바꾸기" onClick={() => setRenaming(true)} />
+              <IconButton shape="download" name="내보내기" hint="파일로 저장, 음악 소리 제외" onClick={() => { download(seen); setMessage(`‘${seen.title}’ 공연을 파일로 내보냄. 음악 소리 제외`); }} />
+              <IconButton shape="trash" name="공연 삭제" onClick={() => setRemoving(seen)} />
+              <button className="main" onClick={() => onOpen(seen)}>공연 열기</button>
+            </div>
+            <p>{detailOf(seen)}</p>
+          </>
+        )}
+        {/* 그리다 문제가 생기는 공연이 있어도 목록은 열려 있게 */}
+        {seen ? <ErrorBoundary key={seen.id} fallback={<HomeStage />}><ShowPreview show={seen} /></ErrorBoundary> : <HomeStage />}
       </section>
 
       {creating && <ShowInfo show={null} onSave={onCreate} onClose={() => setCreating(false)} />}

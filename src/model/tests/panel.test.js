@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { FLOW, PANEL, changeUnit, fitUnit, unitFor, dragFlow, flowHeight, panelWidth, readFlow, readPanel } from "../flow/panel.js";
+import { FLOW, PANEL, changeUnit, fitUnit, unitFor, flowHeight, panelWidth, readFlow, readPanel } from "../flow/panel.js";
 
 test("대본 칸은 버튼이 들어갈 만큼은 넓고, 무대가 보일 만큼만 넓어진다", () => {
   expect(panelWidth(400, 1280)).toBe(400);
@@ -32,19 +32,11 @@ test("막대 길이는 줄였다 늘리면 제자리로 오고, 끝에서는 더
 });
 
 test("기억한 막대 칸이 없거나 이상하면 처음 크기로 연다", () => {
-  const start = { height: null, unit: 70, hidden: false, folded: false };
+  const start = { height: null, unit: 70, hidden: false };
   for (const text of [null, "깨진 글", '{"height":"높게","unit":7}']) expect(readFlow(text)).toEqual(start);
-  expect(readFlow('{"height":260,"unit":35}')).toEqual({ height: 260, unit: 35, hidden: false, folded: false }); // 숨기기가 생기기 전에 기억한 것
+  expect(readFlow('{"height":260,"unit":35}')).toEqual({ height: 260, unit: 35, hidden: false }); // 숨기기가 생기기 전에 기억한 것
   expect(readFlow('{"height":260,"unit":35,"hidden":true}').hidden).toBe(true);
-});
-
-test("아래 칸을 끝까지 줄이면 적는 칸이 접히고, 올리면 다시 나온다", () => {
-  const open = FLOW.min + FLOW.writing; // 적는 칸이 보이는 가장 낮은 높이
-  expect(dragFlow(open + 100, 900)).toEqual({ height: FLOW.min + 100, folded: false });
-  expect(dragFlow(open - 10, 900)).toEqual({ height: FLOW.min, folded: false }); // 조금 모자라면 아직 보인다
-  expect(dragFlow(0, 900)).toEqual({ height: FLOW.min, folded: true });
-  expect(dragFlow(open - 30, 900).folded).toBe(true); // 화살표 키 한 번(30)으로도 접히고
-  expect(dragFlow(FLOW.min + 30, 900).folded).toBe(false); // 펴진다
+  expect(readFlow('{"height":42,"unit":35,"folded":true}')).toEqual({ height: 42, unit: 35, hidden: false }); // 적는 칸이 아래에 있던 때 기억한 것
 });
 
 test("긴 노래도 막대 칸에 한 번에 들어오는 길이를 고른다", () => {

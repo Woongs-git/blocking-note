@@ -79,7 +79,9 @@ function walk(path, length) {
   return walked;
 }
 
-export const pointAlong = (path, progress) => walk(path, pathLength(path) * progress).at(-1);
+// 길의 앞부분. progress가 0.5면 절반까지
+export const walkedPart = (path, progress) => walk(path, pathLength(path) * progress);
+export const pointAlong = (path, progress) => walkedPart(path, progress).at(-1);
 
 export function trimEnd(path, gap) {
   const length = pathLength(path);

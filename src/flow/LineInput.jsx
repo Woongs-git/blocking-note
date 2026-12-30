@@ -43,18 +43,23 @@ export default function LineInput({ draft, owner, noteKind, editing, onSubmit, o
       <label htmlFor="line" className="tinted" style={{ "--color": owner?.color }}>
         {owner ? `${owner.name}의 대사` : NOTE_KINDS[noteKind]}{editing && " 수정"}
       </label>
-      <input
+      <textarea
         id="line"
         name="line"
+        rows="1"
         autoComplete="off"
-        placeholder={owner ? "입력 후 Enter" : `${EXAMPLES[noteKind]} (인물 선택 시 그 인물의 대사)`}
+        placeholder={owner ? "입력 후 Enter" : `${EXAMPLES[noteKind]} (인물 선택: 대사)`}
         value={text}
         data-saved={editing?.text}
-        onChange={(e) => change(e.target.value)}
+        onChange={(e) => change(e.target.value.replace(/\s*\n\s*/g, " "))} // 칸이 좁아 여러 줄로 보일 뿐, 대사는 한 줄이다
         onBlur={saveEdited}
-        onKeyDown={(e) => { if (e.key === "Enter" && !isEnter(e.nativeEvent)) e.preventDefault(); }} // 한글을 조합하는 중
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (isEnter(e.nativeEvent)) e.target.form.requestSubmit(); // 한글을 조합하는 중이면 아직 넣지 않는다
+        }}
       />
-      <IconButton shape={editing ? "pencil" : "enter"} name={editing ? "수정" : "넣기"} keys="Enter" text={editing ? "수정" : "넣기"} className="labeled" />
+      <IconButton shape={editing ? "pencil" : "enter"} name={editing ? "수정" : "넣기"} keys="Enter" className="icon" />
     </form>
   );
 }

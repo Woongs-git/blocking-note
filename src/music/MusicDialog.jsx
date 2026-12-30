@@ -15,7 +15,7 @@ const idsOnServer = (userId) => api.listMusic(userId).then(({ status, data }) =>
 export default function MusicDialog({ userId, song, fits, hasLines, onChoose, onClose }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [push, setPush] = useState(true); // 뒤의 대사를 노래가 끝난 뒤로 보낼지
+  const [push, setPush] = useState(false); // 뒤의 대사를 노래가 끝난 뒤로 보낼지
 
   // 파일을 읽는 사이에 창을 닫았으면 넣지 않는다
   const open = useRef(true);

@@ -8,7 +8,8 @@ const PROBLEMS = {
 };
 
 // PDF를 고르고 몇 쪽을 가져올지 정하는 줄. names: 이미 있는 배역의 이름(머리글로 잘못 보고 빼지 않게)
-export default function PdfPicker({ names, onText }) {
+// onDrop: 마지막으로 가져온 글 삭제, onPutBack: 삭제한 글 다시 넣기. 할 수 없을 때는 null
+export default function PdfPicker({ names, onText, onDrop, onPutBack }) {
   const [file, setFile] = useState(null); // { name, pdf }
   const [range, setRange] = useState({ from: "1", to: "1" }); // 적는 중에는 비어 있을 수 있어서 글자로 둔다
   const [message, setMessage] = useState("");
@@ -89,7 +90,11 @@ export default function PdfPicker({ names, onText }) {
           <button type="button" disabled={busy} onClick={read}>글자 가져오기</button>
         </>
       )}
-      <p role="status">{message}</p>
+      <div className="pdf-state">
+        <p role="status">{message}</p>
+        {onDrop && <button type="button" disabled={busy} onClick={() => { onDrop(); setMessage("가져온 글 삭제함"); }}>방금 가져온 글 삭제</button>}
+        {onPutBack && <button type="button" disabled={busy} onClick={() => { onPutBack(); setMessage("삭제한 글 다시 넣음"); }}>다시 넣기</button>}
+      </div>
     </div>
   );
 }

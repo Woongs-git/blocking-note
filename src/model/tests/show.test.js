@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { move, line, groupMove, times, showWith, stage, path, dance } from "./fixtures.js";
-import { addGroup, addPeople, setStarts, resizeStage, addAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show/show.js";
+import { addGroup, addPeople, setStarts, resizeStage, addAct, moveAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show/show.js";
 import { positionAt } from "../stage/act.js";
 import { newPersonSpot } from "../stage/stage.js";
 import { loadShows, saveShow } from "../show/storage.js";
@@ -62,6 +62,15 @@ test("마지막 한 장은 지울 수 없다", () => {
   const show = addAct(showWith([]), "act2");
   expect(removeAct(show, 0).acts.map((a) => a.id)).toEqual(["act2"]);
   expect(removeAct(showWith([]), 0)).toEqual(showWith([]));
+});
+
+test("장의 순서를 바꿔도 장의 내용은 그대로다", () => {
+  const base = addAct(addAct(showWith([move("m", "a", 0, 1)]), "act2"), "act3");
+  const order = (from, to) => moveAct(base, from, to).acts.map((a) => a.id);
+  expect(order(0, 2)).toEqual(["act2", "act3", "act1"]);
+  expect(order(2, 0)).toEqual(["act3", "act1", "act2"]);
+  expect(moveAct(base, 1, 1)).toEqual(base);
+  expect(moveAct(base, 0, 2).acts[2]).toBe(base.acts[0]);
 });
 
 const spots = (show, t) => ["a", "b"].map((id) => positionAt(show.acts[0], id, t, stage));

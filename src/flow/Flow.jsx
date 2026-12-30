@@ -16,7 +16,7 @@ import { clamp } from "../model/stage/stage.js";
 
 export default function Flow({
   show, act, now, playing, total, selected, joined, group, picked, pickedItems, writing, size, height, onResize,
-  onScrub, onPickItem, onPickItems, onMoveItem, onMoveItems, onMoveLine, onResizeItem, onSelectPerson, onSelectGroup, onSelectNobody, onSelectPiece, sounds, muted, onToggleMuted, metronome, onToggleMetronome, beatBar, onToggleBeat, onOpenSong, onMoveSong, onTrimSong, onSplitSong, onNameMark, onPickSong,
+  onScrub, onPickItem, onPickItems, onMoveItem, onMoveItems, onMoveLine, onResizeItem, onSelectPerson, onSelectGroup, onSelectNobody, onSelectPiece, sounds, muted, pinned, onPin, beatBar, onToggleBeat, onOpenSong, onMoveSong, onTrimSong, onSplitSong, onNameMark, onPickSong,
 }) {
   const { unit } = size; // 시간 1이 몇 픽셀인지
   const step = tickStep(timeAtSecond(1) * unit); // 시간 눈금은 몇 초마다인지. 노래가 나오는 동안에만 나온다
@@ -74,15 +74,9 @@ export default function Flow({
   }, []);
 
   // 핀이 켜져 있으면, 재생하는 동안 화면이 "지금"을 따라간다. 손으로 다른 곳을 넘겨 보면 저절로 꺼진다
-  const [pinned, setPinned] = useState(true);
-  const isPinned = useRef(true); // 화면을 다시 그리기 전에도 바로 알 수 있게 따로 둔다
+  const isPinned = useRef(pinned); // 화면을 다시 그리기 전에도 바로 알 수 있게 따로 둔다
   const viewOf = (box) => ({ left: box.scrollLeft, width: box.clientWidth, label: LABEL });
   const nowAt = LABEL + now * unit;
-
-  function pin(on) {
-    isPinned.current = on;
-    setPinned(on);
-  }
 
   function showNow() {
     const box = scroller.current;
@@ -107,6 +101,14 @@ export default function Flow({
   // 그리자마자 옮긴다. 늦으면 noticeScroll이 손으로 넘긴 것으로 안다
   useLayoutEffect(() => { if (isPinned.current) showSpeech(); }, [speech?.id]);
 
+  // 재생 줄의 핀을 켜면 "지금"으로 돌아온다
+  useLayoutEffect(() => {
+    isPinned.current = pinned;
+    if (!pinned) return;
+    showNow();
+    showSpeech();
+  }, [pinned]);
+
   // 고른 사람의 줄이 가려져 있으면 보이게 한다
   const chosenRow = group?.id ?? selected.at(-1);
   useLayoutEffect(() => {
@@ -126,7 +128,9 @@ export default function Flow({
   function noticeScroll(e) {
     const box = e.currentTarget;
     const hidden = !isInView(viewOf(box), nowAt) || Math.abs(topForSpeech(box) - box.scrollTop) > 1; // 1픽셀은 반올림
-    if (playing && isPinned.current && hidden) pin(false);
+    if (!playing || !isPinned.current || !hidden) return;
+    isPinned.current = false;
+    onPin(false);
   }
 
   // 누른 곳으로 "지금"을 옮긴다
@@ -242,16 +246,7 @@ export default function Flow({
     <div className="flow" ref={scroller} onScroll={noticeScroll} aria-label="흐름" style={{ height }}>
       <div className="rows" ref={rows} style={{ width: LABEL + Math.max(now, total) * unit + 260 }}>
         <div className="row ruler">
-          <div className="label">
-            흐름
-            <IconButton
-              shape="pin"
-              name={pinned ? "‘지금’ 따라가기 끄기" : "‘지금’ 따라가기"}
-              className="pin"
-              aria-pressed={pinned}
-              onClick={() => { if (!pinned) { showNow(); showSpeech(); } pin(!pinned); }}
-            />
-          </div>
+          <div className="label">흐름</div>
           <div className="lane" onPointerDown={scrub}>
             {songs.flatMap((song) => ticksOf(secondsAt(song.d), step, song.from) // 앞을 덜어 내도 파일의 시간을 보여 준다
               .map((second) => ({ second, t: song.t + timeAtSecond(second - (song.from ?? 0)) }))
@@ -264,8 +259,6 @@ export default function Flow({
             <div className="label group-label song-label">
               <button className="fold" aria-expanded={Boolean(beatBar)} aria-label={`박자 칸 ${beatBar ? "접기" : "펼치기"}`} title={`박자 칸 ${beatBar ? "접기" : "펼치기"}`} onClick={onToggleBeat}>{beatBar ? "▾" : "▸"}</button>
               음악
-              <IconButton shape={muted ? "soundOff" : "sound"} name={muted ? "음악 소리 켜기" : "음악 소리 끄기"} className="mute" onClick={onToggleMuted} />
-              <IconButton shape="metronome" name={metronome ? "메트로놈 끄기" : "메트로놈 켜기"} className="mute" aria-pressed={metronome} onClick={onToggleMetronome} />
             </div>
           }>
             {songs.map((song) => (

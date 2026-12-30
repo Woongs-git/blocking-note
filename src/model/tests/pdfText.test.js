@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines, seenText } from "../script/pdfText.js";
+import { addPdfText, dropPdfText, emptyPages, isUnreadable, joinPages, markCuts, pageLines, seenText, takePdfText } from "../script/pdfText.js";
 
 // 글자 크기가 10인 조각. x, y는 종이 위의 자리이고 y는 위로 갈수록 크다
 const piece = (str, x, y, width = str.length * 10) => ({ str, width, height: 10, transform: [10, 0, 0, 10, x, y] });
@@ -57,6 +57,26 @@ test("가져온 글을 직접 고쳤으면 지우지 않고 뒤에 잇는다", (
   expect(addPdfText("", "", "새 글")).toBe("새 글");
   expect(addPdfText("전에 가져온 글", "전에 가져온 글", "새 글")).toBe("새 글");
   expect(addPdfText("고친 글\n", "전에 가져온 글", "새 글")).toBe("고친 글\n\n새 글");
+});
+
+// 가져온 차례대로 넣은 창의 상태
+const taken = (...texts) => texts.reduce(takePdfText, { text: "", imports: [] });
+
+test("가져온 글을 삭제하면 가져오기 전으로 돌아간다", () => {
+  expect(dropPdfText(taken("1쪽"))).toEqual({ text: "", imports: [] });
+  expect(dropPdfText(taken("1쪽", "2쪽"))).toEqual(taken("1쪽")); // 2쪽이 1쪽을 바꿔 놓았다
+});
+
+test("가져온 글을 삭제해도 직접 적은 글은 남는다", () => {
+  const typed = { ...taken("1쪽"), text: "앞글\n1쪽\n뒷글" };
+  expect(dropPdfText(typed)).toEqual({ text: "앞글\n\n뒷글", imports: [] });
+  const both = takePdfText(typed, "2쪽");
+  expect(dropPdfText(both).text).toBe(typed.text);
+  expect(dropPdfText({ ...taken("1쪽", "2쪽"), text: "2쪽\n뒷글" })).toEqual({ text: "뒷글", imports: [] }); // 1쪽은 이미 없다
+});
+
+test("가져온 글을 고쳤어도 삭제하면 가져오기 전으로 돌아간다", () => {
+  expect(dropPdfText({ ...taken("하나\n둘"), text: "하나\n두울" })).toEqual({ text: "", imports: [] });
 });
 
 // 줄들을 종이에 놓고 읽는다. "|"로 끝나는 줄은 낱말 가운데서 끊긴 줄(빈칸이 안 그려짐), 나머지는 뒤에 빈칸이 그려진 줄

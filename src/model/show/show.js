@@ -186,6 +186,13 @@ export function removeAct(show, index) {
   return show.acts.length === 1 ? show : { ...show, acts: show.acts.filter((_, i) => i !== index) };
 }
 
+// from번째 장을 빼서 to번째 자리에 넣는다
+export function moveAct(show, from, to) {
+  const acts = [...show.acts];
+  acts.splice(to, 0, ...acts.splice(from, 1));
+  return { ...show, acts };
+}
+
 // ── 그룹 ──
 
 // 그룹은 두 명부터다

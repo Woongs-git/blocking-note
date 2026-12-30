@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { positionAt, pathOf, routeText } from "../stage/act.js";
-import { move, stage, path, dance } from "./fixtures.js";
+import { positionAt, pathOf, routeText, trailOf } from "../stage/act.js";
+import { move, showWith, stage, path, dance } from "./fixtures.js";
 
 const walk = { starts: { a: { x: -7, y: 6 } }, setPieces: [], items: [move("m1", "a", 1, 2, [-7, 6], [1, 6]), move("m2", "a", 3, 1, [1, 6], [1, 2])] };
 
@@ -44,4 +44,19 @@ test("한 번 계산한 길은 기억해 두고, 막대나 무대 크기가 바�
 test("이동이 어디서 어디로 가는지 글로 알려 준다. 그룹은 사람마다 자리가 달라서 적지 않는다", () => {
   expect(routeText(walk, walk.items[1], stage)).toEqual({ from: "상수 1 · 업 6", to: "상수 1 · 업 2" });
   expect(routeText(dance.acts[0], dance.acts[0].items[0], stage)).toBe(null);
+});
+
+test("고른 사람의 길: 온 길은 걸은 만큼, 아직 안 간 길은 없다", () => {
+  const act = showWith([
+    move("m1", "a", 0, 2, [0, 0], [4, 0]),
+    move("m2", "a", 5, 2, [4, 0], [4, 4]),
+    move("other", "b", 0, 2, [0, 0], [1, 0]),
+  ], {}).acts[0];
+  act.starts.a = { x: 0, y: 0 };
+  const walked = (now) => trailOf(act, "a", now, stage).map((way) => way.walked?.at(-1) ?? null);
+  expect(trailOf(act, "a", 0, stage).map((way) => way.id)).toEqual(["m1", "m2"]); // 다른 사람의 길은 없다
+  expect(walked(0)).toEqual([null, null]);
+  expect(walked(1)).toEqual([{ x: 2, y: 0 }, null]); // 반쯤 걸었다
+  expect(walked(3)).toEqual([{ x: 4, y: 0 }, null]); // 다 걷고 서 있다
+  expect(walked(6)).toEqual([{ x: 4, y: 0 }, { x: 4, y: 2 }]);
 });

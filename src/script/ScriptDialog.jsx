@@ -3,7 +3,7 @@ import Modal from "../common/Modal.jsx";
 import PdfPicker from "./PdfPicker.jsx";
 import { useReview } from "./useReview.js";
 import { NOTE_KINDS, noteKind } from "../model/flow/notes.js";
-import { addPdfText } from "../model/script/pdfText.js";
+import { dropPdfText, takePdfText } from "../model/script/pdfText.js";
 import { adviceFor, linesFor, piecesOf, speakerAt } from "../model/script/review.js";
 import { mainName, ownerFor, ownersFor, pageNumbers, parseScript } from "../model/script/script.js";
 
@@ -12,12 +12,13 @@ const SAMPLE = "민수: 어디 가?\n지영: 집에.\n(지영, 문 쪽으로 간
 // draft: 적다 만 글을 두는 곳(ref). 창을 그냥 닫아도 다시 열면 이어서 고칠 수 있다
 export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose }) {
   const [text, setText] = useState(draft.current?.text ?? "");
-  const [fromPdf, setFromPdf] = useState(draft.current?.fromPdf ?? ""); // PDF에서 마지막으로 가져온 글
+  const [imports, setImports] = useState(draft.current?.imports ?? []); // PDF에서 가져온 기록
+  const [dropped, setDropped] = useState(null); // 가져온 글을 삭제하기 전의 { text, imports }. 다시 넣을 수 있게
   const [chosen, setChosen] = useState(draft.current?.chosen ?? {}); // 직접 고른 이름만 담는다. 나머지는 짐작한 대로
   const [changes, setChanges] = useState(draft.current?.changes ?? {}); // AI가 권한 대로 바꾼 줄 { 줄의 key: { kind, names } }
   const [editing, setEditing] = useState([]); // 줄마다 직접 고치는 중인 줄들의 번호
   useEffect(() => setEditing([]), [text]); // 글을 고치면 번호가 달라진다
-  useEffect(() => { draft.current = { text, fromPdf, chosen, changes }; }, [text, fromPdf, chosen, changes]);
+  useEffect(() => { draft.current = { text, imports, chosen, changes }; }, [text, imports, chosen, changes]);
 
   const known = [...show.groups, ...show.people].map((o) => o.name);
   const parsed = useMemo(() => parseScript(text, known), [text]);
@@ -115,10 +116,10 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
   const someRepeat = names.some((name) => timesOf(name) > 1);
   const isDoubtful = (name) => someRepeat && owners[name] === "new" && timesOf(name) === 1;
 
-  // PDF를 읽는 동안 고쳤을 수도 있어서, 끝난 때의 글(current)에 잇는다
-  function takePdfText(added) {
-    setText((current) => addPdfText(current, fromPdf, added));
-    setFromPdf(added);
+  function put(next, old = null) {
+    setText(next.text);
+    setImports(next.imports);
+    setDropped(old);
   }
 
   function submit(e) {
@@ -135,9 +136,14 @@ export default function ScriptDialog({ draft, show, hasItems, onSubmit, onClose 
           PDF 파일을 선택하거나, 글자를 복사해 아래 왼쪽 칸에 붙여넣기. 장면 하나씩 권장
           {hasItems && <><br /><b>현재 장의 맨 뒤에 추가됨.</b> 같은 장면을 다시 넣으면 대사가 중복됨</>}
         </p>
-        <PdfPicker names={known} onText={takePdfText} />
+        <PdfPicker
+          names={known}
+          onText={(added) => put(takePdfText(draft.current, added))} // draft: PDF를 읽는 동안 고쳤을 수도 있어서, 끝난 때의 글에 잇는다
+          onDrop={imports.length > 0 && text.trim() ? () => put(dropPdfText({ text, imports }), { text, imports }) : null}
+          onPutBack={dropped && (() => put(dropped))}
+        />
         <div className="columns">
-          <textarea aria-label="대본 글" placeholder={SAMPLE} autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea aria-label="대본 글" placeholder={SAMPLE} autoFocus value={text} onChange={(e) => { setText(e.target.value); setDropped(null); }} />
           <div className="result">
             {rows.length === 0 && <p>붙여넣으면 이름과 대사로 나뉨</p>}
             {names.length > 0 && (

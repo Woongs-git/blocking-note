@@ -1,6 +1,6 @@
 // 한 장에서, 어떤 순간에 누가(대도구도) 어디에 있는지 계산한다
 import { EPS, endOf, moversOf } from "../flow/flow.js";
-import { backstageRoute, displayPath, isBackstage, pointAlong } from "./path.js";
+import { backstageRoute, displayPath, isBackstage, pointAlong, walkedPart } from "./path.js";
 import { clampPoint, positionLabel } from "./stage.js";
 
 // 장을 시작할 때 있는 자리. id는 배역이나 대도구의 이름표
@@ -53,6 +53,15 @@ export function routeText(act, move, stage) {
   if (move.memberIds) return null;
   const path = pathOf(act, move, moversOf(move)[0], stage);
   return { from: positionLabel(path[0], stage), to: positionLabel(path.at(-1), stage) };
+}
+
+// 고른 사람이 이 장에서 걷는 길 모두. walked는 now까지 걸어온 부분이고, 아직 안 떠났으면 null
+export function trailOf(act, personId, now, stage) {
+  return walksOf(act, personId, stage).map(({ move, path }) => ({
+    id: move.id,
+    path,
+    walked: move.t > now - EPS ? null : now >= endOf(move) - EPS ? path : walkedPart(path, (now - move.t) / move.d),
+  }));
 }
 
 export function positionAt(act, personId, t, stage) {

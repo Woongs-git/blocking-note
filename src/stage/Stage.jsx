@@ -4,7 +4,7 @@ import Piece, { PIECE_COLOR, PieceHandles, PieceSketch } from "./Piece.jsx";
 import StageFloor from "./StageFloor.jsx";
 import Rulers from "./Ruler.jsx";
 import { ViewTools } from "./StageZoom.jsx";
-import { pathOf, positionAt } from "../model/stage/act.js";
+import { pathOf, positionAt, trailOf } from "../model/stage/act.js";
 import { KEYS } from "../common/keys.js";
 import { listenWheel } from "../common/wheel.js";
 import { FULL, fitView, homeView, moveView, stageScale, viewBox, viewSize, zoomAt, zoomToBox } from "../model/stage/camera.js";
@@ -349,11 +349,16 @@ export default function Stage({
     return now < EPS ? item.t < EPS : item.t < now - EPS && endOf(item) >= now - EPS;
   }
 
+  // 한 사람만 골랐으면 그 사람이 이 장에서 걷는 길을 모두 보인다. 막대를 골랐거나 새 길을 그리는 동안에는 그 길만 보이게 감춘다
+  const trailId = selected.length === 1 && !pickedItem && !draft && !placing ? selected[0] : null;
+  const trail = trailId ? trailOf(act, trailId, now, stage).filter(({ path }) => backstage || !isBehind(path, stage)) : [];
+  const pathD = (path) => "M" + path.map((p) => `${X(p.x)} ${Y(p.y)}`).join("L");
+
   const isDim = (id) => selected.length > 0 && !selected.includes(id) && !joined.includes(id);
   const lines = placing
     ? []
     : act.items.filter(isShown).flatMap((item) =>
-        moversOf(item).filter((id) => !draft?.[id]).map((id) => ({ key: `${item.id}-${id}`, id, path: pathOf(act, item, id, stage) })),
+        moversOf(item).filter((id) => !draft?.[id] && id !== trailId).map((id) => ({ key: `${item.id}-${id}`, id, path: pathOf(act, item, id, stage) })),
       );
   if (draft && !placing) lines.push(...Object.entries(draft).map(([id, path]) => ({ key: `draft-${id}`, id, path })));
 
@@ -372,6 +377,10 @@ export default function Stage({
 
   return (
     <div className="stage-area">
+      <div className="tool-side" role="group" aria-label="무대 도구">
+        {adds}
+        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={showsBackstage} onToggleBackstage={toggleBackstage} zoom={view.zoom} isHome={isHome} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onHome={() => { setCamera(null); if (tool === "hand") choose(null); }} />
+      </div>
       <svg
         ref={svgRef}
         className={tool ? `stage ${tool}` : drawing ? "stage draw" : "stage"}
@@ -395,8 +404,23 @@ export default function Stage({
 
         {pieces.map((piece) => <Piece key={piece.id} piece={drafted(piece)} scale={scale} picked={(pickedPiece?.id ?? pickedItem?.pieceId) === piece.id || joined.includes(piece.id)} />)}
 
+        {/* 갈 길을 먼저 모두 깔고, 온 길을 그 위에 그린다 */}
+        {trail.map(({ id, path }) => (
+          <g key={`ahead-${id}`} className={isBehind(path, stage) ? "walk ahead behind" : "walk ahead"} stroke={colorOf(trailId)}>
+            <path className="halo" d={pathD(path)} />
+            <path d={pathD(path)} />
+            <circle cx={X(path.at(-1).x)} cy={Y(path.at(-1).y)} r={dotSize * 0.4} />
+          </g>
+        ))}
+        {trail.filter(({ walked }) => walked).map(({ id, path, walked }) => (
+          <g key={`walked-${id}`} className={isBehind(path, stage) ? "walk behind" : "walk"} stroke={colorOf(trailId)}>
+            <path className="halo" d={pathD(walked)} />
+            <path d={pathD(walked)} />
+          </g>
+        ))}
+
         {lines.filter(({ path }) => backstage || !isBehind(path, stage)).map(({ key, id, path }) => {
-          const d = "M" + trimEnd(path, (dotSize + 5) / scale).map((p) => `${X(p.x)} ${Y(p.y)}`).join("L");
+          const d = pathD(trimEnd(path, (dotSize + 5) / scale));
           return (
             <g key={key} className={isBehind(path, stage) ? "walk behind" : "walk"} stroke={colorOf(id)} opacity={isDim(id) ? 0.35 : 1}>
               <path className="halo" d={d} />
@@ -458,10 +482,6 @@ export default function Stage({
         )}
       </svg>
       <Rulers svgRef={svgRef} view={view} scale={scale} stage={stage} />
-      <div className="tool-side" role="group" aria-label="무대 도구">
-        {adds}
-        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={showsBackstage} onToggleBackstage={toggleBackstage} zoom={view.zoom} isHome={isHome} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onHome={() => { setCamera(null); if (tool === "hand") choose(null); }} />
-      </div>
       {children}
     </div>
   );

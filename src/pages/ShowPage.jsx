@@ -13,23 +13,25 @@ import IconButton from "../common/IconButton.jsx";
 import Player from "../flow/Player.jsx";
 import Script from "../script/Script.jsx";
 import ScriptDialog from "../script/ScriptDialog.jsx";
+import ActTabs from "./ActTabs.jsx";
 import FileMenu from "./FileMenu.jsx";
 import SaveMenu from "./SaveMenu.jsx";
 import ShowInfo from "./ShowInfo.jsx";
 import SidePanel from "../common/SidePanel.jsx";
 import Stage from "../stage/Stage.jsx";
+import TimeLine from "../flow/TimeLine.jsx";
 import ThemeButton from "../common/ThemeButton.jsx";
 import TitleInput from "../common/TitleInput.jsx";
 import { settings } from "../common/browserStorage.js";
 import { pathOf, positionAt } from "../model/stage/act.js";
 import { EPS, lineLength, membersOf, moveItems, nextSpeed, sameWords, speedText, stopAfter, stopBefore, talkTime, totalOf } from "../model/flow/flow.js";
-import { FLOW, dragFlow, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/flow/panel.js";
+import { FLOW, flowHeight, readFlow, readPanel, fitUnit, unitFor } from "../model/flow/panel.js";
 import { fileOf, isSong, linesAfter, mixed, songNear } from "../model/music/songs.js";
 import { NOTE_KINDS, moveNote } from "../model/flow/notes.js";
 import { isBehind, moveLength, PACES } from "../model/stage/path.js";
 import { insertScript, removeRows } from "../model/script/script.js";
 import {
-  addAct, addEnsemble, addGroup, addPeople, cleanStaff, editAct, ownItems, removeAct, removePeople,
+  addAct, addEnsemble, addGroup, addPeople, cleanStaff, editAct, moveAct, ownItems, removeAct, removePeople,
   renameGroup, renamePerson, resizeStage, sameMembers, setMembers, setStarts, ungroup, updateSetPiece,
 } from "../model/show/show.js";
 import { BACK, clampOffset, positionLabel, readGridSize } from "../model/stage/stage.js";
@@ -91,9 +93,10 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
   const [snap, toggleSnap] = useSwitch(SNAP_KEY); // 대도구를 0.5미터에 맞출지
   const [panel, setPanel] = useState(() => readPanel(settings.read(PANEL_KEY))); // 대본 칸 { width, hidden }
   useEffect(() => settings.save(PANEL_KEY, JSON.stringify(panel)), [panel]);
-  const [flowSize, setFlowSize] = useState(() => readFlow(settings.read(FLOW_KEY))); // 막대 칸 { height, unit, hidden, folded }. folded면 시간 띠만 남고 적는 칸은 접힌다
+  const [flowSize, setFlowSize] = useState(() => readFlow(settings.read(FLOW_KEY))); // 막대 칸 { height, unit, hidden }
   useEffect(() => settings.save(FLOW_KEY, JSON.stringify(flowSize)), [flowSize]);
-  const flowTall = flowSize.folded ? FLOW.min : flowHeight(flowSize.height ?? window.innerHeight / 4, window.innerHeight);
+  const flowTall = flowHeight(flowSize.height ?? window.innerHeight / 4, window.innerHeight);
+  const [pinned, setPinned] = useState(true); // 재생하는 동안 막대 칸이 "지금"을 따라가는지
 
   const personOf = (id) => show.people.find((p) => p.id === id);
   const pieceOf = (id) => act.setPieces.find((p) => p.id === id);
@@ -125,6 +128,14 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
     setClicked(null);
     editor.setNow(to);
     setSteppedTo(to);
+    say("");
+  }
+
+  // 시간 띠나 얇은 시간 줄에서 누른 때로 간다
+  function seek(t) {
+    settle();
+    setPicked(null);
+    editor.setNow(t);
     say("");
   }
 
@@ -532,6 +543,16 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
     say(`${show.acts.length + 1}장 추가함. ${PLACE_GUIDE}`);
   }
 
+  // 보고 있던 장은 자리가 바뀌어도 계속 보인다
+  function reorderAct(from, to) {
+    settle();
+    change((s) => {
+      const moved = moveAct(s.show, from, to);
+      return { show: moved, actIndex: moved.acts.indexOf(s.show.acts[s.actIndex]) };
+    });
+    say(`${from + 1}장을 ${to + 1}장으로 옮김. 되돌리기 가능`);
+  }
+
   function deleteAct() {
     settle();
     change((s) => ({ show: removeAct(s.show, actIndex), actIndex: Math.max(0, actIndex - 1), now: 0 }));
@@ -592,7 +613,7 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
   });
 
   let guide = "인물 끌기: 길 그리기 / 인물 선택 후 갈 곳 누르기: 직선 이동";
-  if (show.people.length === 0) guide = "오른쪽 ‘배역’으로 인물 추가";
+  if (show.people.length === 0) guide = "왼쪽 ‘배역’으로 인물 추가";
   if (playing) guide = speedText(speed);
 
   const single = selected.length === 1 ? personOf(selected[0]) : null;
@@ -609,10 +630,6 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
       ? { shape: "trash", label: pickedItem.type === "move" ? "이동 삭제" : "글 삭제", keys: "Delete", danger: true, run: deletePicked }
       : selected.length > 0 && { shape: "trash", label: "배역 삭제", name: `${selectedName} 삭제`, keys: canDeletePeople ? "Delete" : undefined, danger: true, run: () => askRemove() },
   ].filter(Boolean);
-
-  // 장이 많아 색인표가 넘쳐도 보고 있는 장은 보이게
-  const actTabs = useRef(null);
-  useEffect(() => { actTabs.current.children[actIndex]?.scrollIntoView({ block: "nearest" }); }, [actIndex]);
 
   function exportFile() {
     download(show);
@@ -636,6 +653,7 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
         <IconButton shape="back" name="공연 목록" className="quiet" onClick={onLeave} />
         <TitleInput title={show.title} onSave={(title) => changeShow((s) => ({ ...s, title }))} />
         <IconButton shape="info" name="공연 정보" className="quiet" onClick={() => openDialog("info")} />
+        <ActTabs acts={show.acts} actIndex={actIndex} onPick={goToAct} onMove={reorderAct} onAdd={newAct} onRemove={() => openDialog("deleteAct")} />
         <span className="space" />
         <SaveMenu {...saved} onSave={saveNow} />
         <FileMenu onExport={exportFile} onImport={importFile} />
@@ -644,34 +662,6 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
       </header>
 
       <div className="work">
-        <nav className="acts" aria-label="장" ref={actTabs}>
-          {show.acts.map((a, i) => (
-            <button key={a.id} aria-pressed={i === actIndex} onClick={() => goToAct(i)}>{i + 1}장</button>
-          ))}
-          <IconButton shape="add" name="새 장" onClick={newAct} />
-          {show.acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 삭제`} onClick={() => openDialog("deleteAct")} />}
-        </nav>
-        {panel.hidden ? (
-          <IconButton shape="next" name="대본 보기" className="side-closed" onClick={() => setPanel({ ...panel, hidden: false })} />
-        ) : (
-          <SidePanel width={panel.width} onResize={(width) => setPanel({ ...panel, width })}>
-            <Script
-              key={act.id}
-              show={show}
-              act={act}
-              now={now}
-              pickedItem={pickedItem}
-              pickedItems={pickedItems}
-              onPickRow={pickRow}
-              onPickRows={(rows) => pickItems(rows.flatMap((r) => [...r.lines, ...r.moves]).map((i) => i.id))}
-              onPickMove={pickItem}
-              onAdd={() => openDialog("script")}
-              onStartErase={() => { settle(); setPicked(null); select([]); say(""); }}
-              onErase={eraseRows}
-              onHide={() => setPanel({ ...panel, hidden: true })}
-            />
-          </SidePanel>
-        )}
         <Stage
           show={show}
           act={act}
@@ -730,41 +720,86 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
               onCancel={cancelPick}
             />
           ) : <PickBar
-            name={selected.length > 0 ? [selectedName, joined.length > 0 && piecesText(joined)].filter(Boolean).join(" + ") : (pickedItem && (pickedItem.type === "move" ? "이동 막대" : NOTE_KINDS[pickedItem.kind] ?? "대사 막대"))}
+            name={selected.length > 0 ? [selectedName, joined.length > 0 && piecesText(joined)].filter(Boolean).join(" + ") : (pickedItem && (pickedItem.type === "move" ? "이동 막대" : NOTE_KINDS[pickedItem.kind] ?? "대사 막대")) || (pickedMoves.length > 0 && `이동 막대 ${pickedMoves.length}개`)}
             color={single?.color ?? group?.color}
             actions={pickActions}
             form={openForm}
             onCancel={cancelPick}
             onCloseForm={() => setForm(null)}
-          />}
+          >
+            {pickedMoves.length > 0 && <PaceSelect moves={pickedMoves} onChange={changePace} />}
+            {pickedItem?.type === "move" && (
+              <MemoInput
+                item={pickedItem}
+                onSave={(memo) => changeItems((items) => ({ items: items.map((i) => (i.id === pickedItem.id ? { ...i, memo } : i)), now }))}
+              />
+            )}
+          </PickBar>}
           <p className={editor.message === NOT_SHOW_FILE && !dragText ? "guide bad" : "guide"} aria-live="polite">{dragText ?? (editor.message || guide)}</p>
         </Stage>
+        {panel.hidden ? (
+          <IconButton shape="addScript" name="대본 보기" text="대본" className="side-closed" onClick={() => setPanel({ ...panel, hidden: false })} />
+        ) : (
+          <SidePanel width={panel.width} onResize={(width) => setPanel({ ...panel, width })}>
+            <Script
+              key={act.id}
+              show={show}
+              act={act}
+              now={now}
+              pickedItem={pickedItem}
+              pickedItems={pickedItems}
+              onPickRow={pickRow}
+              onPickRows={(rows) => pickItems(rows.flatMap((r) => [...r.lines, ...r.moves]).map((i) => i.id))}
+              onPickMove={pickItem}
+              onAdd={() => openDialog("script")}
+              onStartErase={() => { settle(); setPicked(null); select([]); say(""); }}
+              onErase={eraseRows}
+              onHide={() => setPanel({ ...panel, hidden: true })}
+            />
+            <div className="writing">
+              <LineInput draft={draft} owner={lineOwner} noteKind={editingLine?.kind ?? writing} editing={editingLine} onSubmit={submitLine} onSave={saveLine} />
+            </div>
+          </SidePanel>
+        )}
       </div>
 
       {!flowSize.hidden && (
         <DragEdge
           axis="y"
-          size={flowTall + (flowSize.folded ? 0 : FLOW.writing)}
+          size={flowTall}
           min={FLOW.min}
-          max={flowHeight(Infinity, window.innerHeight) + FLOW.writing}
+          max={flowHeight(Infinity, window.innerHeight)}
           step={30}
-          label="아래 칸 높이"
-          title="끌기: 아래 칸 높이 조절 (끝까지 내리면 입력 칸도 접힘) / 두 번 누르기: 처음 높이로"
-          onResize={(tall) => setFlowSize({ ...flowSize, ...dragFlow(tall, window.innerHeight) })}
-          onReset={() => setFlowSize({ ...flowSize, height: null, folded: false })}
+          label="막대 칸 높이"
+          title="끌기: 막대 칸 높이 조절 / 두 번 누르기: 처음 높이로"
+          onResize={(tall) => setFlowSize({ ...flowSize, height: flowHeight(tall, window.innerHeight) })}
+          onReset={() => setFlowSize({ ...flowSize, height: null })}
         />
       )}
-      {/* 접어도 지우지 않고 감추기만 한다. 적다 만 글이 남아 있게 */}
-      <div className="writing" hidden={flowSize.hidden || flowSize.folded}>
-        <LineInput draft={draft} owner={lineOwner} noteKind={editingLine?.kind ?? writing} editing={editingLine} onSubmit={submitLine} onSave={saveLine} />
-        {pickedMoves.length > 0 && <PaceSelect moves={pickedMoves} onChange={changePace} />}
-        {pickedItem?.type === "move" && (
-          <MemoInput
-            item={pickedItem}
-            onSave={(memo) => changeItems((items) => ({ items: items.map((i) => (i.id === pickedItem.id ? { ...i, memo } : i)), now }))}
-          />
-        )}
-      </div>
+      <Player
+        playing={playing}
+        rate={rate}
+        canGoBack={previousStop !== null}
+        canGoNext={nextStop !== null}
+        onFirst={() => seek(0)}
+        onPrevious={() => step(previousStop)}
+        onToggle={togglePlay}
+        onRate={() => changeRate(nextSpeed(rate), now)}
+        onNext={() => step(nextStop)}
+        onFit={() => setFlowSize({ ...flowSize, unit: wholeUnit(act.items) })}
+        flowHidden={flowSize.hidden}
+        onToggleFlow={() => setFlowSize({ ...flowSize, hidden: !flowSize.hidden })}
+        presenting={presenting}
+        onPresent={togglePresent}
+        pinned={pinned}
+        onPin={() => setPinned(!pinned)}
+        hasMusic={act.items.some(isSong)}
+        muted={muted}
+        onToggleMuted={toggleMuted}
+        metronome={metronome}
+        onToggleMetronome={toggleMetronome}
+        timeLine={(flowSize.hidden || presenting) && <TimeLine show={show} items={act.items} now={now} total={total} onSeek={seek} />}
+      />
 
       {!flowSize.hidden && (
         <Flow
@@ -781,7 +816,7 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
           size={flowSize}
           height={flowTall}
           onResize={setFlowSize}
-          onScrub={(t) => { settle(); setPicked(null); editor.setNow(t); say(""); }}
+          onScrub={seek}
           onPickItem={pickItem}
           onPickItems={pickItems}
           onMoveItem={dropItem}
@@ -793,9 +828,8 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
           onSelectPiece={(piece, add) => { settle(); (add ? joinPiece : pickPiece)(piece); }}
           sounds={music.sounds}
           muted={muted}
-          onToggleMuted={toggleMuted}
-          metronome={metronome}
-          onToggleMetronome={toggleMetronome}
+          pinned={pinned}
+          onPin={setPinned}
           beatBar={metronomeSong && <MetronomeBar song={metronomeSong} onBpm={(bpm) => songActions.changeBeat({ bpm })} onFirstBeat={(firstBeat) => songActions.changeBeat({ firstBeat })} onFirstBeatNow={songActions.putFirstBeat} />}
           onToggleBeat={() => setBeatOpen(!beatOpen)}
           onOpenSong={openSong}
@@ -808,23 +842,6 @@ export default function ShowPage({ userId, show: opened, draft, shows, saved, on
           onSelectNobody={(kind) => { settle(); setPicked(null); select([]); setWriting(kind); }}
         />
       )}
-
-      <Player
-        playing={playing}
-        rate={rate}
-        canGoBack={previousStop !== null}
-        canGoNext={nextStop !== null}
-        onFirst={() => { settle(); setPicked(null); editor.setNow(0); say(""); }}
-        onPrevious={() => step(previousStop)}
-        onToggle={togglePlay}
-        onRate={() => changeRate(nextSpeed(rate), now)}
-        onNext={() => step(nextStop)}
-        onFit={() => setFlowSize({ ...flowSize, unit: wholeUnit(act.items) })}
-        flowHidden={flowSize.hidden}
-        onToggleFlow={() => setFlowSize({ ...flowSize, hidden: !flowSize.hidden })}
-        presenting={presenting}
-        onPresent={togglePresent}
-      />
 
       {dialog === "deleteAct" && (
         <ConfirmDialog title={`${actIndex + 1}장 삭제`} button={`${actIndex + 1}장 삭제`} onConfirm={deleteAct} onClose={() => setDialog(null)}>

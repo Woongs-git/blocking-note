@@ -1,10 +1,10 @@
 import { useRef } from "react";
 
-// 끌어서 칸의 크기를 바꾸는 경계. axis가 "x"면 오른쪽으로, "y"면 위로 끌 때 커진다
+// 끌어서 칸의 크기를 바꾸는 경계. axis가 "x"면 왼쪽으로, "y"면 위로 끌 때 커진다
 export default function DragEdge({ axis, size, min, max, step = 20, label, title, onResize, onReset }) {
   const grab = useRef(null); // 끄는 동안 { at: 잡은 곳, size: 그때의 크기 }
   const across = axis === "x";
-  const at = (e) => (across ? e.clientX : -e.clientY); // 화면의 y는 아래로 커져서 뒤집는다
+  const at = (e) => -(across ? e.clientX : e.clientY); // 칸이 경계의 오른쪽이나 아래에 있어서 뒤집는다
 
   function start(e) {
     if (e.button !== 0) return;
@@ -13,7 +13,7 @@ export default function DragEdge({ axis, size, min, max, step = 20, label, title
   }
 
   function onKeyDown(e) {
-    const way = (across ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowDown: -1, ArrowUp: 1 })[e.key];
+    const way = (across ? { ArrowLeft: 1, ArrowRight: -1 } : { ArrowDown: -1, ArrowUp: 1 })[e.key];
     if (!way) return;
     e.preventDefault();
     onResize(size + way * step);
