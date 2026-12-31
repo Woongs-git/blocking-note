@@ -283,3 +283,50 @@ test("같은 사람인지 직접 고른 것이 짐작보다 먼저다", () => {
   expect(ownersFor(nobody, times, { 두목: "as:없는 이름" }).두목).toBe("new");
   expect(mainName("두목", { 두목: "as:도윤", 도윤: "as:최도윤", 최도윤: "new" })).toBe("최도윤");
 });
+
+test("직접 추가한 이름은 대본의 다른 이름과 다르게 적혀 있어도 찾는다", () => {
+  const read = (text, added) => parseScript(text, added, added).map(({ names, text: words }) => `${names.join("+")}|${words}`);
+  const script = (odd) => `민수: 누구세요?\n지영: 저예요.\n${odd}\n민수: 네.`;
+  expect(read(script("경비 문 닫아요."), [])[1]).toBe("지영|저예요. 경비 문 닫아요."); // 추가하기 전에는 앞사람의 말에 붙는다
+  for (const odd of ["경비 문 닫아요.", "경비  문 닫아요.", "[경비] 문 닫아요.", "경비\n문 닫아요.", "경 비 문 닫아요."]) {
+    expect(read(script(odd), ["경비"])).toEqual(["민수|누구세요?", "지영|저예요.", "경비|문 닫아요.", "민수|네."]);
+  }
+});
+
+test("직접 추가한 이름으로 시작해도 지문이나 다른 낱말이면 대사로 보지 않는다", () => {
+  const names = (text) => parseScript(text, ["경비"], ["경비"]).map((row) => row.names.join());
+  expect(names("민수: 누구세요?\n\n경비 문 쪽으로 걸어간다.")).toEqual(["민수", ""]);
+  expect(names("민수: 누구세요?\n\n경비원 셋이 들어온다.")).toEqual(["민수", ""]);
+});
+
+test("직접 추가한 새 배역은 대사가 없어도 만든다", () => {
+  const show = insertScript(showWith([]), 0, [{ names: ["민수"], text: "응." }], { 민수: "a", 경비: "new" }, () => "id");
+  expect(show.people.map((p) => p.name)).toEqual(["민수", "지영", "경비"]);
+});
+
+test("직접 추가한 이름은 앞뒤에 기호가 있어도 찾는다", () => {
+  const read = (odd) => parseScript(`민수: 누구세요?\n지영: 저예요.\n${odd}\n민수: 네.`, ["경비"], ["경비"]).map(({ names, text }) => `${names.join("+")}|${text}`)[2];
+  for (const tag of ["(경비)", "<경비>", "【경비】", "• 경비", "12. 경비:", "경비;", "경비 -", "경비,", "경비.", "경비|"]) expect(read(`${tag} 문 닫아요.`)).toBe("경비|문 닫아요.");
+  for (const tag of ["(경비)", "-경비-", "<경비>"]) expect(read(`${tag}\n문 닫아요.`)).toBe("경비|문 닫아요.");
+  for (const tag of ["경비, 민수:", "(경비 / 민수)", "경비/민수"]) expect(read(`${tag} 문 닫아요.`)).toBe("경비+민수|문 닫아요.");
+  expect(read("경비 이제 나는 간다.")).toBe("경비|이제 나는 간다."); // "나는"이 있으면 말이다
+});
+
+test("직접 추가한 이름이 괄호에 혼자 적혀 있으면, 다른 사람의 (이름)도 말하는 사람이다", () => {
+  const song = "민수: 가자.\n지영: 그래.\n\n(경비)\n새벽이 오면\n(민수 / 지영)\n우리는 떠나네\n(민수, 웃는다)";
+  const read = (added) => parseScript(song, added, added).slice(2).map(({ names, text }) => `${names.join("+")}|${text}`);
+  expect(read(["경비"])).toEqual(["경비|새벽이 오면", "민수+지영|우리는 떠나네", "|(민수, 웃는다)"]);
+});
+
+test("직접 추가한 이름을 부르거나 이야기하는 줄은 그 사람의 대사가 아니다", () => {
+  const names = (line) => parseScript(`민수: 누구세요?\n\n${line}`, ["경비"], ["경비"]).at(-1).names.join();
+  for (const line of ["경비!", "경비?", "(경비, 창가에 기대선다)", "(경비 등장)", "경비, 문을 열고 들어온다."]) expect(names(line)).not.toBe("경비");
+});
+
+test("노래에서 (이름) 줄이 되풀이되면 그 아래를 부르는 사람으로 본다. 여럿이면 함께 부른다", () => {
+  const talk = "민수: 가자.\n지영: 그래.\n태오: 나도.\n\n";
+  const read = (song) => parseScript(talk + song).slice(3).map(({ names, text }) => `${names.join("+")}|${text}`);
+  expect(read("(민수)\n새벽이 오면\n(지영 태오)\n우리는 떠나네\n멀리멀리\n(민수, 지영, 태오)\n다 같이")).toEqual(["민수|새벽이 오면", "지영+태오|우리는 떠나네 멀리멀리", "민수+지영+태오|다 같이"]);
+  expect(read("(민수)\n새벽이 오면\n\n(사이)\n(지영에게)\n가자")[0]).toBe("|(민수)"); // 한 번뿐이면 지문일 수 있다
+  expect(read("(민수)\n가\n(지영)\n나\n(태오)\n다\n(민수 웃는다)\n(암전)").slice(3)).toEqual(["|(민수 웃는다)", "|(암전)"]);
+});

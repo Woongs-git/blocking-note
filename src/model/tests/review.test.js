@@ -114,3 +114,15 @@ test("같은 사람의 대사로 바꾼 줄은 옆줄과 한 덩어리다", () =
   const change = Object.fromEntries([1, 2].map((i) => [lines[i].key, { kind: "speech", names: ["민수"] }]));
   expect(piecesOf([{ names: ["민수"], text: "나는 오래 살아남아 왔다" }], lines, change)).toHaveLength(1);
 });
+
+test("직접 추가한 이름도 줄에서 떼고 읽는다", () => {
+  const lines = linesFor("민수: 누구세요?\n지영: 저예요.\n경비 문 닫아요.", ["경비"], ["경비"]);
+  expect(lines.map(({ name, text, row }) => [name, text, row])).toEqual([["민수", "누구세요?", 0], ["지영", "저예요.", 1], ["경비", "문 닫아요.", 2]]);
+  const song = linesFor("민수: 가자.\n\n(경비 / 민수)\n새벽이 오면\n<경비> 문 닫아요.\n경비 - 어서요.\n(경비)", ["경비"], ["경비"]);
+  expect(song.map(({ name, text, row }) => [name, text, row])).toEqual([["민수", "가자.", 0], ["경비, 민수", "", 1], [null, "새벽이 오면", 1], ["경비", "문 닫아요.", 2], ["경비", "어서요.", 3], ["(경비)", "", null]]);
+});
+
+test("(이름 이름) 줄을 부르는 사람으로 읽어도 줄과 덩어리가 맞는다", () => {
+  const song = linesFor("민수: 가자.\n지영: 그래.\n\n(민수)\n새벽이 오면\n(지영 민수)\n떠나네\n멀리\n(지영)\n안녕");
+  expect(song.slice(2).map(({ name, text, row }) => [name, text, row])).toEqual([["민수", "", 2], [null, "새벽이 오면", 2], ["지영, 민수", "", 3], [null, "떠나네", 3], [null, "멀리", 3], ["지영", "", 4], [null, "안녕", 4]]);
+});

@@ -94,6 +94,57 @@ function chooseStyle(lines, known) {
   return space.hits > best.hits * 2 ? space : best;
 }
 
+const JOIN = /[,，/·&]/; // "민수, 지영"처럼 여럿을 잇는 표시
+// "민수, 지영"이나 "민수 지영"을 이름마다 나눈다. 빈칸은 나눈 말이 모두 아는 이름일 때만 이름 사이로 본다
+export function splitNames(text, isKnown) {
+  const names = text.split(JOIN).map((name) => name.trim()).filter(Boolean);
+  return names.flatMap((name) => (!isKnown(name) && name.split(/\s+/).every(isKnown) ? name.split(/\s+/) : [name]));
+}
+const OPEN = "(（[<〈《【「『";
+const CLOSE = ")）]>〉》】」』";
+const oneOf = (marks) => `[${marks.replace(/[[\]]/g, "\\$&")}]`;
+
+// chooseStyle이 못 떼는 이름을 떼는 함수. 노래에서 "(민수 지영)"처럼 되풀이되는 부르는 사람과,
+// 사용자가 직접 추가한 이름(added)이다. added는 대본의 다른 이름과 적은 방식이 다르거나 앞뒤에 기호가 있어도 찾는다
+// others: 이 대본에서 이미 아는 이름들. "(경비 / 민수)"처럼 함께 적힌다
+function readerFor(added, others, lines) {
+  const everyone = [...new Set([...added, ...others].map(plain))].filter(Boolean).sort((a, b) => b.length - a.length);
+  if (everyone.length === 0) return () => null;
+  const isAdded = (name) => added.some((one) => plain(one) === plain(name));
+  const isKnown = (name) => everyone.some((one) => sameName(one, plain(name)));
+
+  // 이름만 있는 줄의 이름들. "(경비)", "-경비-", "(경비 / 민수)". "경비!"는 부르는 말이다
+  const alone = (line) => {
+    const names = /[.?!…~]/.test(line) ? [] : splitNames(line.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""), isKnown);
+    return names.length > 0 && names.every(isKnown) ? names : [];
+  };
+  const inBrackets = (line) => /^[(（]/.test(line);
+  // 노래에서 부르는 사람을 이렇게 적는 대본인지. 바로 아래에 가사가 있는 줄이 세 번은 나와야 믿는다. 직접 추가한 이름이면 한 번이어도 된다
+  const singers = lines.filter((line, i) => inBrackets(line) && lines[i + 1] && !inBrackets(lines[i + 1]) && alone(line).length > 0);
+  const usesBrackets = singers.length >= 3 || lines.some((line) => inBrackets(line) && alone(line).some(isAdded));
+
+  const one = `(?:${everyone.map((name) => [...name].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*")).join("|")})`;
+  const pattern = new RegExp(`^[\\s#•·■□▶▷●○◆◇*※–—-]*(?:\\d+[.)]\\s*)?(${oneOf(OPEN)}?)\\s*(${one}(?:\\s*${JOIN.source}\\s*${one})*)\\s*?(${oneOf(CLOSE)}?)\\s*?(${ASIDE})(\\s*[:：;|]|\\s*[-–—]\\s|\\t|\\s{2,}|[,，./]|\\s|(?=["“])|(?<=${oneOf(CLOSE)})|$)\\s*(.*)$`);
+  return (line) => {
+    const names = alone(line);
+    if (names.some(isAdded) || (usesBrackets && inBrackets(line) && names.length > 0)) return { name: names.join(", "), text: "" };
+    const m = line.match(pattern);
+    if (!m || Boolean(m[1]) !== Boolean(m[3]) || !splitNames(m[2], isKnown).some(isAdded)) return null;
+    // 표시가 한 칸이나 쉼표뿐이면 "경비 문 쪽으로 걸어간다" 같은 지문일 수 있다
+    const isWeak = !m[3] && /^[\s,，./]?$/.test(m[5]) && m[5] !== "\t";
+    if (isWeak && (!(m[6] || m[4]) || (isAction(m[6]) && !isSpeech(m[6], everyone)))) return null;
+    return { name: m[2], text: `${m[4]} ${m[6]}`.trim() };
+  };
+}
+
+// 이 대본의 줄에서 이름과 말을 떼는 함수. 이름이 없는 줄이면 null. closed: 쌍점처럼 이름의 끝을 표시하는 방식인지
+function readerOf(lines, known, added) {
+  const { read, closed } = chooseStyle(lines, known);
+  const readMore = readerFor(added, [...known, ...lines.map(read).filter(Boolean).flatMap((found) => found.name.split(JOIN))], lines);
+  return { readName: (line) => read(line) ?? readMore(line), closed };
+}
+export const nameReader = (source, known, added) => readerOf(linesOf(source), known, added).readName;
+
 // 맥이나 PDF에서 복사한 한글은 "ㅁㅣㄴ"처럼 나뉘어 있을 수 있어서 합친다
 function linesOf(source) {
   const lines = source.normalize("NFC").split(/\r\n|\r|\n/).map((l) => l.trim());
@@ -106,12 +157,12 @@ function linesOf(source) {
 // 쪽 번호로 보고 뺀 줄들. 숫자만 있는 대사일 수도 있어서 화면에 알려 준다
 export const pageNumbers = (source) => linesOf(source).filter((line) => PAGE_NUMBER.test(line));
 
-// 글 → [{ names: ["민수"], text: "어디 가?" }]. 이름이 없으면 지문이다. known: 이미 있는 배역의 이름
-export function parseScript(source, known = []) {
+// 글 → [{ names: ["민수"], text: "어디 가?" }]. 이름이 없으면 지문이다. known: 이미 있는 배역의 이름. added: 그 가운데 사용자가 이 대본에 있다고 직접 적은 이름
+export function parseScript(source, known = [], added = []) {
   const lines = linesOf(source);
   const spelled = new Map(known.map((name) => [plain(name), name])); // 띄어쓰기만 다르면 아는 이름이나 처음 나온 이름으로 적는다
   const spell = (name) => spelled.get(plain(name)) ?? spelled.set(plain(name), name).get(plain(name));
-  const { read: readName, closed } = chooseStyle(lines, known);
+  const { readName, closed } = readerOf(lines, known, added);
   const names = [...new Set([...known, ...lines.map(readName).filter(Boolean).map((n) => n.name)])];
   const rows = [];
   let speaker = null; // 말하던 사람. 빈 줄이 나오면 끝난다
@@ -146,7 +197,7 @@ export function parseScript(source, known = []) {
 
     const named = waiting && !closed ? null : readName(text); // 이름만 따로 적는 대본에서는, 이름 다음 줄이 이름처럼 보여도 대사다
     if (named) {
-      speaker = named.name.split(/[,，/·&]/).map((n) => n.trim()).filter(Boolean).map(spell);
+      speaker = named.name.split(JOIN).map((n) => n.trim()).filter(Boolean).map(spell);
       before = speaker;
       rows.push({ names: speaker, text: named.text });
     } else if (last && last.names.length === 0 && isOpenAside(last.text)) {
@@ -234,8 +285,7 @@ const NOTE_LENGTH = 1; // 지문은 말하는 시간이 없어서, 글이 길어
 // 대본을 장의 맨 뒤에 대사 막대로 이어 붙인다. rows의 kind는 사용자가 지문이나 음향·조명으로 정한 것이고, 없으면 짐작한다
 // owners: { 이름: 배역이나 그룹의 id | "new" | "note"(지문) }
 export function insertScript(show, actIndex, rows, owners, newId) {
-  const used = new Set(rows.flatMap((row) => row.names));
-  const added = [...used].filter((name) => owners[name] === "new").map((name) => ({ id: newId(), name }));
+  const added = Object.keys(owners).filter((name) => owners[name] === "new").map((name) => ({ id: newId(), name }));
   const idOf = (name) => added.find((p) => p.name === name)?.id ?? owners[name];
   const next = addPeople(show, added);
 

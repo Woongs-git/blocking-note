@@ -1,4 +1,5 @@
 // 규칙이 나눈 대본을 AI가 검토할 때, 읽을 줄을 고르고 의심되는 줄을 짚는다. 확률을 내는 것은 lineModel.js다
+import { splitNames } from "./script.js";
 import { traceLines } from "./trace.js";
 
 const KINDS = ["speech", "direction", "cue"]; // 모델이 답하는 차례
@@ -18,10 +19,10 @@ export function signed(lines) {
 // 대본의 글 → 모델이 읽을 줄 [{ text, name, row, gap, key, isCut }]. row는 parseScript가 나눈 것의 번호
 // key는 "몇 번째로 나온 그 글"이다. 다른 줄을 고쳐도 같아서, 사용자가 바꾼 것을 여기에 묶어 둔다
 // isCut: 종이의 폭을 다 써서 문장 중간에 잘린 줄. 다음 줄은 이어지는 말이다
-export function linesFor(source, known = []) {
+export function linesFor(source, known = [], added = []) {
   const times = new Map();
   const lines = signed(
-    traceLines(source, known)
+    traceLines(source, known, undefined, added)
       .filter((line) => !line.text || line.row !== null) // 글이 있는데 row가 없으면 쪽 번호다
       .map(({ text, name, row }) => ({ text: text.replace(/ {2,}/g, " "), name, row })),
   );
@@ -79,7 +80,8 @@ const bare = (name) => name.replace(/[\s[\]()（）:：]/g, "");
 
 // "[민수, 지영]"이나 "(지영)"처럼 이름만 적힌 글 → 아는 이름들. 모르는 말이 섞여 있으면 빈 목록. "김민수"는 "민수"로도 알아본다
 function namesOnly(text, known) {
-  const found = text.split(/[,，/·&]/).map(bare).map((name) => known.find((k) => bare(k) === name) ?? (name.length >= 2 ? known.find((k) => bare(k).endsWith(name)) : undefined));
+  const find = (name) => known.find((k) => bare(k) === bare(name)) ?? (bare(name).length >= 2 ? known.find((k) => bare(k).endsWith(bare(name))) : undefined);
+  const found = splitNames(text, find).map(find);
   return found.every(Boolean) ? found : [];
 }
 

@@ -84,6 +84,7 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
             <li key={row.id} className={chosen.includes(row) ? "chosen" : ""}>
               <button className={row.lines.some(ownerOf) ? "words" : "words note"} aria-pressed={chosen.includes(row)} onClick={(e) => setPicked(pickRows(rows, picked, row.id, { shift: e.shiftKey, toggle: isCommand(e) }))}>
                 {row.lines.map(ownerOf).filter(Boolean).map((o) => <b key={o.id} className="tinted" style={{ "--color": o.color }}>{o.name}</b>)}
+                {row.lines.some(ownerOf) && <br />}
                 {row.lines[0]?.text}
                 {row.moves.length > 0 && <small> → 이동 {row.moves.length}개</small>}
               </button>
@@ -112,6 +113,7 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
               {row.lines.length > 0 && (
                 <button className={owners.length ? "words" : "words note"} aria-current={row === current} onClick={(e) => clickRow(row, e)}>
                   {owners.map((o) => <b key={o.id} className="tinted" style={{ "--color": o.color }}>{o.name}</b>)}
+                  {owners.length > 0 && <br />}
                   {row.lines[0].kind === "cue" && <small className="cue">{NOTE_KINDS.cue}</small>}
                   {row.lines[0].text}
                 </button>

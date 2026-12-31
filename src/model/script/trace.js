@@ -1,6 +1,6 @@
 // 앱의 규칙(parseScript)은 여러 줄을 한 덩어리로 묶어 답한다. 원문의 줄마다 규칙이 무엇으로 보았는지 되짚는다
 import { noteKind } from "../flow/notes.js";
-import { guessOwner, pageNumbers, parseScript } from "./script.js";
+import { guessOwner, nameReader, pageNumbers, parseScript } from "./script.js";
 
 const plain = (text) => text.replace(/[\s[\]:：]/g, ""); // 규칙이 떼는 것들을 빼고 견준다
 const tagOf = (names) => plain(names.join("")); // ["민수", "지영"] → "민수지영"
@@ -20,8 +20,10 @@ function withoutTag(line, names) {
 
 // 원문 → 줄마다 { raw, text, name, kind, row }. name은 그 줄에 적힌 이름표, row는 규칙이 묶은 덩어리의 번호
 // 빈 줄과 쪽 번호처럼 규칙이 쓰지 않은 줄은 kind와 row가 null이다
-export function traceLines(source, known = [], parse = parseScript) {
-  const rows = parse(source, known);
+// added: 사용자가 직접 추가한 이름
+export function traceLines(source, known = [], parse = parseScript, added = []) {
+  const rows = parse(source, known, added);
+  const readName = nameReader(source, known, added);
   const show = { groups: [], people: known.map((name) => ({ id: name, name })) };
   const names = [...new Set(rows.flatMap((row) => row.names))];
   const owners = Object.fromEntries(names.map((name) => [name, guessOwner(show, name)]));
@@ -44,7 +46,9 @@ export function traceLines(source, known = [], parse = parseScript) {
     }
     const row = rows[at];
     const found = { raw, kind: kinds[at], row: at };
-    const said = row && isNew ? withoutTag(line, row.names) : null;
+    const own = readName(line)?.text ?? null;
+    const isOwn = row && isNew && own !== null && row.names.length > 0 && rest.startsWith(plain(own));
+    const said = isOwn ? own : row && isNew ? withoutTag(line, row.names) : null;
     // 규칙이 이름만 있는 줄을 못 알아보고 대사에 넣었으면, 덩어리에 그 줄과 다음 줄이 나란히 있다
     const isKept = said === "" && rest.startsWith(plain(line) + plain(all[i + 1] ?? ""));
     if (said !== null && !isKept && rest.startsWith(plain(said))) {
@@ -58,6 +62,7 @@ export function traceLines(source, known = [], parse = parseScript) {
       return { ...found, text: line, name: null };
     }
     // 이름만 있고 말이 없으면 규칙이 버린다
+    if (own === "") return { ...unused, text: "", name: line };
     if ([...known, ...names].some((name) => plain(name) === plain(line))) return { ...unused, text: "", name: line };
     throw new Error(`${i + 1}번째 줄을 규칙의 답과 맞추지 못함`); // 대본의 글은 적지 않는다
   });

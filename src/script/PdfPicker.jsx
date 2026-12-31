@@ -84,13 +84,11 @@ export default function PdfPicker({ names, onText, onDrop, onPutBack }) {
       {file && (
         <>
           <span className="file-name" title={file.name}>{file.name}</span>
-          <span>전체 {file.pdf.numPages}쪽 가운데</span>
-          {pageInput("from", "시작 쪽")}<span>쪽부터</span>
-          {pageInput("to", "끝 쪽")}<span>쪽까지</span>
+          <span className="pages">{pageInput("from", "시작 쪽")} ~ {pageInput("to", "끝 쪽")} / {file.pdf.numPages}쪽</span>
           <button type="button" disabled={busy} onClick={read}>글자 가져오기</button>
         </>
       )}
-      <div className="pdf-state">
+      <div className="pdf-state" hidden={!file && !message && !onDrop && !onPutBack}>
         <p role="status">{message}</p>
         {onDrop && <button type="button" disabled={busy} onClick={() => { onDrop(); setMessage("가져온 글 삭제함"); }}>방금 가져온 글 삭제</button>}
         {onPutBack && <button type="button" disabled={busy} onClick={() => { onPutBack(); setMessage("삭제한 글 다시 넣음"); }}>다시 넣기</button>}

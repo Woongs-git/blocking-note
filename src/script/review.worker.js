@@ -11,23 +11,23 @@ async function load() {
 
 const loading = load();
 loading.catch(() => {}); // 실패는 아래에서 알린다
-let latest = null; // 마지막으로 부탁받은 글
+let latest = null; // 마지막 부탁의 이름표
 const breathe = () => new Promise((done) => setTimeout(done)); // 그사이 새로 온 부탁을 받는다
 
-self.onmessage = async ({ data: { text, known } }) => {
-  latest = text;
+self.onmessage = async ({ data: { id, text, known, added } }) => {
+  latest = id;
   try {
     const models = await loading;
-    if (!models) return self.postMessage({ text, state: "off" });
-    const lines = linesFor(text, known);
+    if (!models) return self.postMessage({ id, state: "off" });
+    const lines = linesFor(text, known, added);
     const all = [];
     for (const model of models) {
       await breathe();
-      if (latest !== text) return; // 글이 또 바뀌었다
+      if (latest !== id) return; // 글이 또 바뀌었다
       all.push(chancesOf(model, lines));
     }
-    self.postMessage({ text, state: "done", lines, chances: vote(all) });
+    self.postMessage({ id, state: "done", lines, chances: vote(all) });
   } catch {
-    self.postMessage({ text, state: "failed" });
+    self.postMessage({ id, state: "failed" });
   }
 };
