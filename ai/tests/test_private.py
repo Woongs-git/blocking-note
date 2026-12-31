@@ -1,5 +1,6 @@
 import json
 
+from script_review import report
 from script_review.private import quiet
 from script_review.report import main
 
@@ -50,3 +51,25 @@ def test_견준_표에도_숫자만_나오고_고친_줄과_망친_줄을_센다
     out = capsys.readouterr()
     assert "비밀" not in out.out + out.err and "민수" not in out.out + out.err
     assert "앞뒤 줄 모델 2" in out.out and "고침 1, 망침 1" in out.out
+
+
+def test_마지막_시험은_한_번만_본다(tmp_path, capsys, monkeypatch):
+    class Fake:
+        """이름 없는 줄은 모두 음향·조명이라고 확신하는 모델"""
+        def predict(self, script, hidden=frozenset()):
+            return [("cue", 0.9) if line["text"] else None for line in script["lines"]]
+
+    path = save(tmp_path, [("민수", "비밀 하나"), (None, "비밀 둘", "speech"), (None, "비밀 종소리", "cue"), (None, "비밀 셋", "skip")])
+    monkeypatch.setattr(report, "FINAL", tmp_path / "final.json")
+    monkeypatch.setattr(report, "jury", Fake)
+    assert main(["final", str(path)]) == 0
+    first = (tmp_path / "final.json").read_text(encoding="utf-8")
+    out = capsys.readouterr()
+    assert "비밀" not in first + out.out + out.err and "민수" not in first + out.out + out.err
+    # 정답 대사와 음향·조명. 규칙은 둘 다 대사로 읽고 모델은 둘 다 음향·조명이라고 한다. skip은 채점하지 않는다
+    assert json.loads(first)["이름 없는 줄"]["script"] == {"정답": ["speech", "cue"], "규칙": ["speech", "speech"], "리딩": ["cue", "cue"], "확신": [0.9, 0.9]}
+    assert "규칙 1, 리딩 1" in out.out and "고침 1, 망침 1" in out.out
+
+    assert main(["final", str(path)]) == 1
+    assert (tmp_path / "final.json").read_text(encoding="utf-8") == first
+    assert "이미" in capsys.readouterr().err
