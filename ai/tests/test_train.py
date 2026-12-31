@@ -1,4 +1,6 @@
-from script_review.model import Vocab
+import torch
+
+from script_review.model import ScriptModel, Vocab
 from script_review.train import Reviewer, questions, steady, tensors, train, without_blanks
 
 
@@ -56,3 +58,19 @@ def test_빈_줄은_빼고_다음_줄에_신호를_남긴다():
     assert [(line["text"], line["gap"]) for line in kept] == [("가", True), ("나", False), ("다", True), ("라", False)]
     _, signs, _ = tensors(kept, set(), Vocab("가나다라"))
     assert signs[:, 1].tolist() == [1, 0, 1, 0]
+
+
+def test_크기와_가리는_비율을_바꾼_모델도_저장했다가_열면_답이_같다(tmp_path):
+    script = {"names": [], "lines": [{"text": text, "name": None, "label": label} for text, label in [("비가 온다", "cue"), ("앉는다", "direction")] * 6]}
+    reviewer = train([script], [script], True, 1, epochs=1, hidden=16, dropout=0.1)
+    assert reviewer.model.read_chars.hidden_size == reviewer.model.read_lines.hidden_size == 16
+    assert reviewer.model.dropout.p == 0.1
+    reviewer.save(tmp_path / "a.pt")
+    assert Reviewer.load(tmp_path / "a.pt").predict(script) == reviewer.predict(script)
+
+
+def test_크기를_적지_않은_옛_파일은_64로_연다(tmp_path):
+    vocab = Vocab("가나")
+    model = ScriptModel(len(vocab), True)
+    torch.save({"chars": "가나", "context": True, "weights": model.state_dict()}, tmp_path / "old.pt")
+    assert Reviewer.load(tmp_path / "old.pt").model.read_chars.hidden_size == 64

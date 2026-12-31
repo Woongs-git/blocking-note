@@ -1,5 +1,5 @@
 """학습한 모델을 앱(브라우저)이 읽을 수 있게 내보낸다.
-uv run python export_app.py            가장 좋은 투표(3·4·5차 9개) → public/ai (GitHub에 올리지 않는다)
+uv run python export_app.py            리딩 1.0(0.3, 0.4, 0.5의 9개 투표) → public/ai (GitHub에 올리지 않는다)
 uv run python export_app.py example    학습하지 않은 작은 모델과 파이썬의 답 → 앱의 테스트 자료"""
 
 import json
@@ -13,7 +13,7 @@ from script_review.model import ScriptModel, Vocab
 from script_review.train import Reviewer
 
 APP = Path(__file__).parent.parent
-BEST = ["3차", "4차", "5차"]
+BEST = ["0.3", "0.4", "0.5"]  # 이 셋의 투표가 리딩 1.0이다
 
 
 def numbers(model):
@@ -56,7 +56,7 @@ def main(args):
         path = APP / "src/model/tests/lineModel.example.json"
         path.write_text(json.dumps(example(), ensure_ascii=False), encoding="utf-8")
         return print(path.name)
-    paths = [path for name in BEST for path in sorted((APP / "ai/models" / name).glob("context-*.pt"))]
+    paths = [path for name in BEST for path in sorted((APP / "ai/models/리딩" / name).glob("context-*.pt"))]
     assert len(paths) == 9, f"모델이 9개여야 하는데 {len(paths)}개"
     header, values = packed([Reviewer.load(path) for path in paths])
     folder = APP / "public/ai"

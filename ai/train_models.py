@@ -1,4 +1,5 @@
-"""맥북에서 모델을 학습시켜 ai/models에 저장한다. uv run python train_models.py context 1 [teacher | more_check | cast | hide50]"""
+"""맥북에서 모델을 학습시켜 ai/models/리딩에 저장한다. uv run python train_models.py context 1 [teacher | more_check | cast | hide50 | hidden128 | drop20]
+to=0.10처럼 적으면 ai/models/리딩/0.10에 저장한다."""
 
 import json
 import random
@@ -43,6 +44,8 @@ if __name__ == "__main__":
     if "teacher" in sys.argv:
         attach(learn)
     reviewer = train(learn, check, {"context": True, "single": False}[kind], seed, show=True, signs=3 if "cast" in sys.argv else 2,
-                     share=0.5 if "hide50" in sys.argv else 0.3)
-    (HERE / "models").mkdir(exist_ok=True)
-    reviewer.save(HERE / "models" / f"{kind}-{seed}.pt")
+                     share=0.5 if "hide50" in sys.argv else 0.3,
+                     hidden=128 if "hidden128" in sys.argv else 64, dropout=0.2 if "drop20" in sys.argv else 0.3)
+    folder = HERE / "models" / "리딩" / next((word[3:] for word in sys.argv if word.startswith("to=")), "")
+    folder.mkdir(parents=True, exist_ok=True)
+    reviewer.save(folder / f"{kind}-{seed}.pt")

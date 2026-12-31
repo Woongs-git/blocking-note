@@ -29,12 +29,12 @@ class Vocab:
 
 # %% 모델의 구조 | context=True면 앞뒤 줄 모델, False면 한 줄 모델이다. 둘의 차이는 줄 BiLSTM 하나뿐이다.
 class ScriptModel(nn.Module):
-    def __init__(self, vocab_size, context, char_dim=64, hidden=64, signs=2):
+    def __init__(self, vocab_size, context, char_dim=64, hidden=64, signs=2, dropout=0.3):
         super().__init__()
         self.signs = signs  # 7차만 셋(배역 이름까지)이다. 4차보다 낫지 않아서 평소에는 둘
         self.embed = nn.Embedding(vocab_size, char_dim, padding_idx=0)
         self.read_chars = nn.LSTM(char_dim, hidden, batch_first=True, bidirectional=True)
-        self.dropout = nn.Dropout(0.3)
+        self.dropout = nn.Dropout(dropout)
         line_size = hidden * 2 + signs  # 양쪽에서 읽은 것 + 신호
         self.read_lines = nn.LSTM(line_size, hidden, batch_first=True, bidirectional=True) if context else None
         self.answer = nn.Linear(hidden * 2 if context else line_size, 3)

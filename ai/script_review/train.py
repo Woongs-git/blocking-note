@@ -114,13 +114,14 @@ class Reviewer:
 
     def save(self, path):
         torch.save({"chars": self.vocab.chars, "context": self.model.read_lines is not None, "signs": self.model.signs,
+                    "hidden": self.model.read_chars.hidden_size,
                     "weights": self.model.state_dict()}, path)
 
     @classmethod
     def load(cls, path):
         saved = torch.load(path, map_location=DEVICE, weights_only=True)
         vocab = Vocab(saved["chars"])
-        model = ScriptModel(len(vocab), saved["context"], signs=saved.get("signs", 2)).to(DEVICE)
+        model = ScriptModel(len(vocab), saved["context"], signs=saved.get("signs", 2), hidden=saved.get("hidden", 64)).to(DEVICE)
         model.load_state_dict(saved["weights"])
         return cls(vocab, model)
 
@@ -160,12 +161,12 @@ def steady(got):
 
 
 # %% 학습 | 문제를 풀고, 틀린 만큼 숫자를 조금씩 고친다. 10바퀴는 무조건 연습하고, 그 뒤 점검 점수가 5바퀴 동안 오르지 않으면 멈춰서 가장 잘했던 때로 되돌린다.
-def train(train_scripts, val_scripts, context, seed, epochs=30, show=False, signs=2, share=0.3):
+def train(train_scripts, val_scripts, context, seed, epochs=30, show=False, signs=2, share=0.3, hidden=64, dropout=0.3):
     torch.manual_seed(seed)
     rng = random.Random(seed)
     scripts = [without_blanks(script) for script in train_scripts]
     vocab = Vocab.build([line["text"] for lines in scripts for line in lines])
-    model = ScriptModel(len(vocab), context, signs=signs).to(DEVICE)
+    model = ScriptModel(len(vocab), context, signs=signs, hidden=hidden, dropout=dropout).to(DEVICE)
     reviewer = Reviewer(vocab, model)
 
     # 드문 종류를 틀리면 더 크게 혼낸다. 안 그러면 "전부 대사"라고 답하는 버릇이 든다
