@@ -59,7 +59,24 @@ React · FastAPI · MySQL · Docker · PyTorch
 | 규칙만 | 87.0% | 0.734 | 25 |
 | 리딩 1.0 | **89.6%** | **0.791** | **20** |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/final-dark.png">
+  <img src=".github/final-light.png" alt="처음 보는 대본 두 편에서 맞힌 비율. 전체는 리딩 1.0이 89.6%, 규칙만이 87.0%. 대사 94.9%와 93.9%, 지문 92.4%와 89.9%, 음향·조명 40.0%와 26.7%" width="100%">
+</picture>
+
 시험지가 작고, 두 편 중 한 편에서는 규칙이 더 나았습니다. 음향·조명은 15줄 중 6줄만 찾아 아직 약합니다. 그래서 모델이 저절로 고치지 않고 표시만 합니다. 자세한 것은 [성능평가 노트북](ai/리딩-성능평가.ipynb)에 있습니다. 대본은 저작권이 있어 저장소에 넣지 않았고, 학습된 모델 파일도 들어 있지 않습니다.
+
+<details>
+<summary>버전마다 잰 점수 보기</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/versions-dark.png">
+  <img src=".github/versions-light.png" alt="버전마다 잰 정확도. 0.1은 80.9%, 0.2부터 0.13까지는 89~92%, 1.0은 93.5%, 규칙만은 91.9%" width="100%">
+</picture>
+
+중간 시험은 모델을 고를 때 쓴 시험지라 점수가 후합니다. 밖에 말할 점수는 위의 89.6%입니다.
+
+</details>
 
 ## 실행 방법
 
