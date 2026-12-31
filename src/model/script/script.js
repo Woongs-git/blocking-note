@@ -251,7 +251,7 @@ export function ownerFor(show, name, chosen) {
   return exists ? chosen : guessOwner(show, name);
 }
 
-const SURNAMES = "김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허심노하곽성차주우구민나진지엄채원천방공현함변염추도석선설마길연위표명기반왕금옥육인맹제탁국은편용"; // "남학생", "여학생"이 있어서 남과 여는 뺐다
+export const SURNAMES = "김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허심노하곽성차주우구민나진지엄채원천방공현함변염추도석선설마길연위표명기반왕금옥육인맹제탁국은편용"; // "남학생", "여학생"이 있어서 남과 여는 뺐다
 
 // full이 name과 같은 사람을 적은 이름인지. times: { 이름: 말하는 횟수 }
 function isSamePerson(full, name, times) {
