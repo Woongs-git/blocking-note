@@ -4,6 +4,10 @@ import { flowing, lineLength, membersOf } from "./flow.js";
 
 export const NOTE_KINDS = { direction: "지문", cue: "음향·조명" };
 
+// 막대에 적는 주인. 배역이면 { personId }
+export const groupOwner = ({ id, memberIds }) => ({ groupId: id, memberIds });
+export const noteOwner = (kind) => ({ personId: null, kind });
+
 const CUES = [
   /음악|음향|효과음|반주|서곡|간주|배경음|BGM/i,
   /조명|암전|명전|페이드|스포트라이트|번개|천둥/,
@@ -32,9 +36,9 @@ export function fillKinds(show) {
 
 // 글 막대(대사, 지문, 음향·조명)를 옮길 수 있는 곳들 { name, owner }. 지금 있는 줄은 뺀다
 export function placesFor(show, item) {
-  const kinds = Object.entries(NOTE_KINDS).map(([kind, name]) => ({ name, owner: { personId: null, kind } }));
+  const kinds = Object.entries(NOTE_KINDS).map(([kind, name]) => ({ name, owner: noteOwner(kind) }));
   const people = show.people.map((p) => ({ name: `${p.name}의 대사`, owner: { personId: p.id } }));
-  const groups = show.groups.map((g) => ({ name: `${g.name}의 대사`, owner: { groupId: g.id, memberIds: g.memberIds } }));
+  const groups = show.groups.map((g) => ({ name: `${g.name}의 대사`, owner: groupOwner(g) }));
   const isHere = ({ owner }) => (isNote(item) ? owner.kind === item.kind : item.groupId ? owner.groupId === item.groupId : owner.personId === item.personId);
   return [...kinds, ...people, ...groups].filter((place) => !isHere(place));
 }

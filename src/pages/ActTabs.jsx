@@ -5,7 +5,7 @@ import { clamp } from "../model/stage/stage.js";
 // 맨 윗줄의 장 버튼들. 다 안 보이면 옆으로 넘기고, 가려진 장이 있는 쪽에 ‹ ›가 나온다. 장을 끌면 순서가 바뀐다
 const EDGE = 44; // 끌다가 줄의 끝에 이만큼(픽셀) 다가가면 저절로 넘어간다
 
-export default function ActTabs({ acts, actIndex, onPick, onMove, onAdd, onRemove }) {
+export default function ActTabs({ acts, actIndex, joined, onPick, onMove, onAdd, onJoin, onRemove }) {
   const tabs = useRef(null);
   const [hidden, setHidden] = useState({ left: false, right: false }); // 가려진 장이 있는 쪽
 
@@ -111,6 +111,7 @@ export default function ActTabs({ acts, actIndex, onPick, onMove, onAdd, onRemov
         {hidden.right && <IconButton shape="next" name="뒤의 장 보기" className="slide right" onClick={() => slide(1)} />}
       </div>
       <IconButton shape="add" name="새 장" onClick={onAdd} />
+      {!joined && <IconButton shape="join" name={`${actIndex}장이 끝난 자리에서 시작`} hint="모든 배역과 대도구의 시작 자리를 바꿈" text="앞 장에 잇기" className="labeled" onClick={onJoin} />}
       {acts.length > 1 && <IconButton shape="trash" name={`${actIndex + 1}장 삭제`} onClick={onRemove} />}
     </nav>
   );

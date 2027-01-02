@@ -1,3 +1,4 @@
+import AddLine from "./AddLine.jsx";
 import IconButton from "../common/IconButton.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EPS, membersOf } from "../model/flow/flow.js";
@@ -7,7 +8,8 @@ import { NOTE_KINDS } from "../model/flow/notes.js";
 import { NO_ROWS, pickRows, rowsBetween, scriptRows } from "../model/script/script.js";
 
 // 대본 칸. 줄을 누르고 무대에 그리면 그 대사에서 움직인다
-export default function Script({ show, act, now, pickedItem, pickedItems, onPickRow, onPickRows, onPickMove, onAdd, onStartErase, onErase, onHide }) {
+// picked: 고른 것. 누를 때마다 새 객체라서, 같은 막대를 다시 누른 것도 안다
+export default function Script({ show, act, now, picked: pickedBar, pickedItem, pickedItems, onPickRow, onPickRows, onPickMove, onAdd, onAddLine, onStartErase, onErase, onHide }) {
   const rows = useMemo(() => scriptRows(act.items), [act.items]);
   const ownerOf = (item) => show.groups.find((g) => g.id === item.groupId) ?? show.people.find((p) => p.id === item.personId) ?? act.setPieces.find((p) => p.id === item.pieceId);
 
@@ -24,6 +26,7 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
   const anchor = useRef(null);
   // ⌘(Ctrl)를 누른 채 누르면, 잡아 둔 줄에 그 줄만 더하거나 뺀다
   function clickRow(row, e) {
+    fromHere.current = true;
     if (isCommand(e)) {
       const ids = rows.filter((r) => isHeld(r) || r.lines.includes(pickedItem)).map((r) => r.id);
       const next = pickRows(rows, { ids }, row.id, { toggle: true });
@@ -45,6 +48,30 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
   useEffect(() => {
     currentRow.current?.scrollIntoView({ block: "nearest" });
   }, [current?.id, current?.moves.length]);
+
+  // 막대 칸에서 막대를 누르면 그 줄을 한가운데로 가져온다. 여기서 누른 줄은 이미 보이니 그대로 둔다
+  const fromHere = useRef(false);
+  useEffect(() => {
+    if (pickedBar?.kind === "item" && !fromHere.current) currentRow.current?.scrollIntoView({ block: "center" });
+    fromHere.current = false;
+  }, [pickedBar]);
+
+  // ── 줄 사이에 넣기. adding: 어느 줄의 뒤인지 { after: 줄의 id(맨 위면 null), who } ──
+  const [adding, setAdding] = useState(null);
+  function openAdd(after, row) {
+    const line = row.lines[0];
+    setAdding({ after, who: line?.groupId ?? line?.personId ?? line?.kind ?? "direction" });
+  }
+  const addForm = adding && (
+    <AddLine
+      key={adding.after ?? "top"}
+      show={show}
+      who={adding.who}
+      onWho={(who) => setAdding({ ...adding, who })}
+      onAdd={(text) => setAdding({ ...adding, after: onAddLine(adding.after, adding.who, text) })}
+      onClose={() => setAdding(null)}
+    />
+  );
 
   // ── 줄 지우기. 누르면 그 줄만, Shift면 거기까지 모두, ⌘(Ctrl)면 하나씩 더하고 뺀다 ──
   const [erasing, setErasing] = useState(false);
@@ -106,10 +133,11 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
       </header>
       {rows.length === 0 && <p className="empty">‘대본 넣기’로 대사 추가. 줄 선택 후 무대에 길을 그리면 그 대사에 이동 추가</p>}
       <ol>
-        {rows.map((row) => {
+        {rows.map((row, i) => {
           const owners = row.lines.map(ownerOf).filter(Boolean);
           return (
             <li key={row.id} ref={row === current ? currentRow : null} className={[row === current && "current", isHeld(row) && "held"].filter(Boolean).join(" ")}>
+              {i === 0 && (adding?.after === null ? addForm : <button className="add-here top" aria-label="맨 위에 줄 추가" onClick={() => openAdd(null, row)}>+ 위에 추가</button>)}
               {row.lines.length > 0 && (
                 <button className={owners.length ? "words" : "words note"} aria-current={row === current} onClick={(e) => clickRow(row, e)}>
                   {owners.map((o) => <b key={o.id} className="tinted" style={{ "--color": o.color }}>{o.name}</b>)}
@@ -121,12 +149,13 @@ export default function Script({ show, act, now, pickedItem, pickedItems, onPick
               {row.moves.length > 0 && (
                 <div className="moves">
                   {row.moves.map((move) => (
-                    <button key={move.id} aria-pressed={move === pickedItem || pickedItems.includes(move)} className="tinted" style={{ "--color": ownerOf(move)?.color }} onClick={() => onPickMove(move)}>
+                    <button key={move.id} aria-pressed={move === pickedItem || pickedItems.includes(move)} className="tinted" style={{ "--color": ownerOf(move)?.color }} onClick={() => { fromHere.current = true; onPickMove(move); }}>
                       <b>{ownerOf(move)?.name ?? `${membersOf(move).length}명`}</b> {whereTo(move)}{move.memo && `: ${move.memo}`}
                     </button>
                   ))}
                 </div>
               )}
+              {adding?.after === row.id ? addForm : <button className="add-here" aria-label={`${row.lines[0]?.text ?? "이동"} 아래에 줄 추가`} onClick={() => openAdd(row.id, row)}>+ 아래에 추가</button>}
             </li>
           );
         })}

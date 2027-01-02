@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { applyChange, undoChange } from "../model/show/history.js";
 import { totalOf } from "../model/flow/flow.js";
-import { groupOf } from "../model/show/show.js";
+import { groupOf, joinActs } from "../model/show/show.js";
 import { nowIn, readView } from "../model/show/view.js";
 
 // 보던 곳은 공연의 내용이 아니라서 따로 둔다. sessionStorage는 새로고침해도 남고, 탭을 닫으면 사라진다
@@ -91,7 +91,8 @@ export function useEditor(opened, onSave) {
     message, say,
     // fn: ({ show, actIndex, now }) => 바뀐 것만
     change: (fn, key) => setState((s) => {
-      const next = { ...s, ...fn(s) };
+      const changed = { ...s, ...fn(s) };
+      const next = { ...changed, show: joinActs(s.show, changed.show) };
       return applyChange(s, { ...next, now: nowIn(next.show, next.actIndex, next.now) }, key);
     }),
     undo, canUndo: state.past.length > 0,

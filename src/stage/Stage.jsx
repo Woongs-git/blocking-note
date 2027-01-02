@@ -28,8 +28,8 @@ function stepsOf(e) {
 }
 
 export default function Stage({
-  show, act, now, selected, joined, pickedItem, pickedPiece, pushing, playing, grid, gridSize, stepping, drawing, snap, backstage,
-  onPick, onPickMany, onDraw, onPlace, onClickFloor, onClickOutside, onPickPiece, onJoinPiece, onPushPiece, onChangePiece, onDrawPiece, onStopDrawing, onDragText, onToggleGrid, onGridSize, onToggleBackstage, adds, children,
+  show, act, now, selected, joined, pickedItem, pickedPiece, pushing, playing, paths, grid, gridSize, stepping, drawing, snap, backstage,
+  onPick, onPickMany, onDraw, onPlace, onClickFloor, onClickOutside, onPickPiece, onJoinPiece, onPushPiece, onChangePiece, onDrawPiece, onStopDrawing, onDragText, onTogglePaths, onToggleGrid, onGridSize, onToggleBackstage, adds, children,
 }) {
   const { stage } = show;
   const back = backstage ? BACK : 0; // 화면에 보이는 백스테이지의 깊이
@@ -343,14 +343,14 @@ export default function Stage({
 
   // "지금" 일어나는 이동. 막대를 골랐으면 그 막대와 동시에 일어나는 이동
   function isShown(item) {
-    if (item.type !== "move") return false;
+    if (item.type !== "move" || (!paths && item !== pickedItem)) return false;
     if (pickedItem) return item === pickedItem || overlaps(item, pickedItem.t, endOf(pickedItem));
     if (stepping) return item.t <= now + EPS && endOf(item) > now + EPS;
     return now < EPS ? item.t < EPS : item.t < now - EPS && endOf(item) >= now - EPS;
   }
 
   // 한 사람만 골랐으면 그 사람이 이 장에서 걷는 길을 모두 보인다. 막대를 골랐거나 새 길을 그리는 동안에는 그 길만 보이게 감춘다
-  const trailId = selected.length === 1 && !pickedItem && !draft && !placing ? selected[0] : null;
+  const trailId = paths && selected.length === 1 && !pickedItem && !draft && !placing ? selected[0] : null;
   const trail = trailId ? trailOf(act, trailId, now, stage).filter(({ path }) => backstage || !isBehind(path, stage)) : [];
   const pathD = (path) => "M" + path.map((p) => `${X(p.x)} ${Y(p.y)}`).join("L");
 
@@ -379,7 +379,7 @@ export default function Stage({
     <div className="stage-area">
       <div className="tool-side" role="group" aria-label="무대 도구">
         {adds}
-        <ViewTools grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={showsBackstage} onToggleBackstage={toggleBackstage} zoom={view.zoom} isHome={isHome} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onHome={() => { setCamera(null); if (tool === "hand") choose(null); }} />
+        <ViewTools paths={paths} onTogglePaths={onTogglePaths} grid={grid} gridSize={gridSize} onToggleGrid={onToggleGrid} onGridSize={onGridSize} backstage={showsBackstage} onToggleBackstage={toggleBackstage} zoom={view.zoom} isHome={isHome} tool={tool} onTool={(name) => choose(tool === name ? null : name)} onHome={() => { setCamera(null); if (tool === "hand") choose(null); }} />
       </div>
       <svg
         ref={svgRef}

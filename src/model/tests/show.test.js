@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { move, line, groupMove, times, showWith, stage, path, dance } from "./fixtures.js";
-import { addGroup, addPeople, setStarts, resizeStage, addAct, moveAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show/show.js";
+import { addGroup, addPeople, setStarts, resizeStage, addAct, joinActs, startFromBefore, isJoined, moveAct, removeAct, groupOf, ungroup, parseNames, addEnsemble, setMembers, renamePerson, removePerson, removePeople, ownItems, addSetPiece, updateSetPiece, removeSetPiece, createShow, stageProblem } from "../show/show.js";
 import { positionAt } from "../stage/act.js";
 import { newPersonSpot } from "../stage/stage.js";
 import { loadShows, saveShow } from "../show/storage.js";
@@ -56,6 +56,48 @@ test("새 장은 마지막 장이 끝난 자리와 그 대도구로 시작한다
   expect(show.acts[1]).toEqual({
     id: "act2", starts: { a: { x: 1, y: 2 }, b: { x: 7, y: 6 } }, setPieces: base.acts[0].setPieces, items: [],
   });
+});
+
+// 1장에서 a가 [1, 2]로 걷고, 2장은 거기서 [3, 3]으로 걷고, 3장이 그 뒤를 잇는다
+function threeActs() {
+  const base = showWith([move("m", "a", 0, 1, [-7, 6], [1, 2])]);
+  base.acts[0].setPieces = [{ id: "p", name: "나무", x: 0, y: 5 }];
+  const two = addAct(base, "act2");
+  two.acts[1].items = [move("m2", "a", 0, 1, [1, 2], [3, 3])];
+  return addAct(two, "act3");
+}
+const walkTo = (show, x, y) => ({ ...show, acts: show.acts.map((act, i) => (i === 0 ? { ...act, items: [move("m", "a", 0, 1, [-7, 6], [x, y])] } : act)) });
+const startsOf = (show, id) => show.acts.map((act) => act.starts[id]);
+
+test("앞 장의 끝 자리를 고치면 다음 장의 시작 자리도 따라온다. 다음 장에서 걷지 않는 사람은 그다음 장까지 이어진다", () => {
+  const show = threeActs();
+  expect(startsOf(joinActs(show, walkTo(show, -3, 1)), "a")).toEqual([{ x: -7, y: 6 }, { x: -3, y: 1 }, { x: 3, y: 3 }]);
+  const moved = setStarts(show, 0, { b: { x: 5, y: 5 } });
+  expect(startsOf(joinActs(show, moved), "b")).toEqual(Array(3).fill({ x: 5, y: 5 }));
+});
+
+test("대도구도 따라온다", () => {
+  const show = threeActs();
+  const moved = joinActs(show, updateSetPiece(show, 0, "p", { x: 2, y: 2 }));
+  expect(moved.acts.map((act) => [act.setPieces[0].x, act.setPieces[0].y])).toEqual(Array(3).fill([2, 2]));
+});
+
+test("다음 장에서 직접 옮긴 시작 자리는 그대로 둔다", () => {
+  const show = setStarts(threeActs(), 1, { a: { x: 6, y: 6 } });
+  expect(startsOf(joinActs(show, walkTo(show, -3, 1)), "a")[1]).toEqual({ x: 6, y: 6 });
+});
+
+test("장을 지우거나 순서를 바꾼 것만으로는 시작 자리가 바뀌지 않는다", () => {
+  const show = threeActs();
+  for (const next of [removeAct(show, 1), moveAct(show, 0, 2)]) expect(joinActs(show, next)).toEqual(next);
+});
+
+test("어긋난 장을 앞 장의 끝 자리에 잇는다", () => {
+  const show = walkTo(threeActs(), -3, 1);
+  expect([0, 1, 2].map((i) => isJoined(show, i))).toEqual([true, false, true]);
+  const fixed = startFromBefore(show, 1);
+  expect(fixed.acts[1].starts.a).toEqual({ x: -3, y: 1 });
+  expect(isJoined(fixed, 1)).toBe(true);
 });
 
 test("마지막 한 장은 지울 수 없다", () => {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { line, move, showWith, times } from "./fixtures.js";
-import { guessOwner, mainName, ownerFor, ownersFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows } from "../script/script.js";
+import { guessOwner, mainName, ownerFor, ownersFor, insertScript, pageNumbers, parseScript, removeRows, scriptRows, rowsBetween, NO_ROWS, pickRows, insertAfter, copiedLines, pasteLines } from "../script/script.js";
 
 const said = (text, known) => parseScript(text, known).map(({ names, text: words }) => `${names.join("+")}|${words}`);
 
@@ -329,4 +329,69 @@ test("노래에서 (이름) 줄이 되풀이되면 그 아래를 부르는 사�
   expect(read("(민수)\n새벽이 오면\n(지영 태오)\n우리는 떠나네\n멀리멀리\n(민수, 지영, 태오)\n다 같이")).toEqual(["민수|새벽이 오면", "지영+태오|우리는 떠나네 멀리멀리", "민수+지영+태오|다 같이"]);
   expect(read("(민수)\n새벽이 오면\n\n(사이)\n(지영에게)\n가자")[0]).toBe("|(민수)"); // 한 번뿐이면 지문일 수 있다
   expect(read("(민수)\n가\n(지영)\n나\n(태오)\n다\n(민수 웃는다)\n(암전)").slice(3)).toEqual(["|(민수 웃는다)", "|(암전)"]);
+});
+
+// ── 줄 사이에 넣기 ──
+const song = (id, t, d) => ({ id, type: "song", name: id, t, d });
+const talk = () => [line("l1", "a", 0, 2), line("l2", "b", 2, 2), line("l3", "a", 4, 2)];
+const order = (items) => scriptRows(items).map((r) => r.id);
+
+test("줄 사이에 넣으면 누구의 말이든 뒤가 모두 밀린다", () => {
+  const items = insertAfter(talk(), "l1", [line("new", "c", 0, 3)]);
+  expect(times(items)).toEqual({ l1: 0, new: 2, l2: 5, l3: 7 });
+  expect(order(items)).toEqual(["l1", "new", "l2", "l3"]);
+});
+
+test("맨 앞(null)과 맨 뒤에도 넣는다", () => {
+  expect(times(insertAfter(talk(), null, [line("new", "b", 0, 1)]))).toEqual({ new: 0, l1: 1, l2: 3, l3: 5 });
+  expect(times(insertAfter(talk(), "l3", [line("new", "a", 0, 1)]))).toEqual({ l1: 0, l2: 2, l3: 4, new: 6 });
+});
+
+test("빈 시간이 있으면 모자란 만큼만 민다. 대사 뒤에 이어진 이동은 앞줄에 남는다", () => {
+  const gap = [line("l1", "a", 0, 2), line("l2", "b", 6, 2)];
+  expect(times(insertAfter(gap, "l1", [line("new", "a", 0, 3)]))).toEqual({ l1: 0, new: 2, l2: 6 });
+  const walked = insertAfter([line("l1", "a", 0, 2), move("m", "a", 2, 2), line("l2", "b", 4, 2)], "l1", [line("new", "b", 0, 1)]);
+  expect(times(walked)).toEqual({ l1: 0, m: 2, new: 4, l2: 5 });
+  expect(scriptRows(walked)[0].moves.map((m) => m.id)).toEqual(["m"]);
+});
+
+test("동시에 시작하는 줄들은 떼어 놓지 않고, 그 뒤에 넣는다", () => {
+  const items = [line("cue", null, 0, 5), line("l1", "a", 0, 2), line("l2", "b", 2, 2)];
+  expect(times(insertAfter(items, "cue", [line("new", "a", 0, 1)]))).toEqual({ cue: 0, l1: 0, new: 2, l2: 3 });
+});
+
+test("다음에 노래가 시작하면 노래와 그 안의 것을 함께 밀고, 노래 안이면 박자를 지킨다", () => {
+  const before = [line("l1", "a", 0, 2), song("s", 2, 10), move("m", "b", 5, 1)];
+  expect(times(insertAfter(before, "l1", [line("new", "b", 0, 3)]))).toEqual({ l1: 0, new: 2, s: 5, m: 8 });
+  const inside = insertAfter([song("s", 0, 20), ...talk()], "l1", [line("new", "c", 0, 3)]);
+  expect(times(inside)).toEqual({ s: 0, l1: 0, new: 2, l2: 2, l3: 4 });
+  expect(order(inside)).toEqual(["l1", "new", "l2", "l3"]);
+});
+
+// ── 복사해서 붙여 넣기 ──
+const ids = () => { let n = 0; return () => `n${++n}`; };
+
+test("대사만 차례대로 복사한다", () => {
+  expect(copiedLines([line("l2", "b", 2, 2), move("m", "a", 0, 1), line("l1", "a", 0, 2)]).map((l) => l.id)).toEqual(["l1", "l2"]);
+});
+
+test("고른 줄 바로 뒤에 새 막대로 붙이고, 여러 줄이면 이어서 붙인다", () => {
+  const show = showWith(talk());
+  const one = pasteLines(show, 0, [talk()[0]], { after: "l2" }, ids());
+  expect(times(one.items)).toEqual({ l1: 0, l2: 2, n1: 4, l3: 6 });
+  expect(one.items.find((i) => i.id === "n1")).toMatchObject({ personId: "a", text: "l1", d: 2 });
+  expect(one.ids).toEqual(["n1"]);
+  const two = pasteLines(show, 0, talk().slice(0, 2), { after: "l3" }, ids());
+  expect(times(two.items)).toEqual({ l1: 0, l2: 2, l3: 4, n1: 6, n2: 8 });
+});
+
+test("고른 줄이 없으면 그때에 붙이고, 함께 하는 말은 함께 붙인다", () => {
+  const both = [line("x", "a", 0, 2, "만세"), line("y", "b", 0, 2, "만세")];
+  expect(times(pasteLines(showWith(both), 0, both, { at: 2 }, ids()).items)).toEqual({ x: 0, y: 0, n1: 2, n2: 2 });
+});
+
+test("지운 배역의 대사는 붙이지 않는다", () => {
+  const show = showWith(talk());
+  expect(pasteLines(show, 0, [line("old", "gone", 0, 2)], { at: 0 }, ids())).toBe(null);
+  expect(pasteLines(show, 0, [{ ...line("old", null, 0, 2), groupId: "gone", memberIds: ["a"] }], { at: 0 }, ids())).toBe(null);
 });

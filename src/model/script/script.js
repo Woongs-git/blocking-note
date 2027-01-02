@@ -1,7 +1,8 @@
 // 대본. 붙여넣은 글을 대사로 나누고, 대사 막대를 다시 대본처럼 읽는다.
 // 대본의 글은 따로 저장하지 않는다. 대사 막대가 곧 대본이다.
-import { EPS, lineLength, membersOf, removeItem, totalOf } from "../flow/flow.js";
+import { EPS, endOf, isRival, lineLength, membersOf, removeItem, tidy, totalOf } from "../flow/flow.js";
 import { namesIn, noteKind } from "../flow/notes.js";
+import { mixed, songsOf } from "../music/songs.js";
 import { addPeople, editAct } from "../show/show.js";
 
 const LONG = 12; // 이보다 긴 이름은 아는 배역이거나 되풀이될 때만 이름으로 본다
@@ -347,4 +348,49 @@ export function pickRows(rows, { ids, from }, id, { shift, toggle }) {
   if (toggle) return { ids: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id], from: id };
   if (shift && from) return { ids: rowsBetween(rows, from, id).map((r) => r.id), from };
   return { ids: [id], from: id };
+}
+
+// ── 줄 사이에 넣기, 복사해서 붙이기 ──
+
+// 대본의 한 줄(rowId) 바로 뒤에 새 글 막대들을 넣는다. null이면 맨 앞. 누구의 말이든 뒤의 것을 모두 민다
+// 노래가 나오는 동안에는 박자가 먼저라서, 뒤를 밀지 않고 그 자리에 넣는다
+export function insertAfter(items, rowId, added) {
+  const rows = scriptRows(items);
+  const row = rows.find((r) => r.id === rowId || r.lines.some((l) => l.id === rowId));
+  const next = row ? rows.find((r) => r.t > row.t + EPS) : rows[0];
+  const talked = row ? Math.max(row.t, ...row.lines.map(endOf)) : next?.t ?? 0;
+  // 말이 끝나자마자 이어서 걷는 것까지 앞줄의 일이다
+  const walked = (row?.moves ?? []).reduce((end, m) => (m.t >= talked - EPS && m.t <= end + EPS ? Math.max(end, endOf(m)) : end), talked);
+  let at = Math.min(next?.t ?? Infinity, walked);
+  at = Math.max(at, ...items.filter((i) => i.t < at - EPS && added.some((a) => isRival(a, i))).map(endOf)); // 같은 사람이 아직 말하는 중이면 끝난 뒤
+
+  const songs = songsOf(items);
+  if (songs.some((s) => s.t < at - EPS && endOf(s) > at + EPS)) return mixed.insertItems(items, added, at).items;
+  const from = Math.min(next?.t ?? Infinity, ...songs.filter((s) => s.t >= at - EPS).map((s) => s.t));
+  const by = Math.max(0, at + Math.max(...added.map((a) => a.d)) - from);
+  return tidy([...items.map((i) => (i.t >= from - EPS ? { ...i, t: i.t + by } : i)), ...added.map((a) => ({ ...a, t: at }))]);
+}
+
+// 복사할 것. 이동은 그 사람이 선 자리에 매여 있어서 글만 복사한다
+export const copiedLines = (items) => items.filter((i) => i.type === "line").sort((a, b) => a.t - b.t);
+
+// 복사해 둔 글(copied)을 새 막대로 붙인다. where: { after: 그 줄의 뒤 } 또는 { at: 그때 }. 여러 줄이면 이어서 붙인다
+// 그사이 지운 배역과 그룹의 글은 빼고, 남는 것이 없으면 null
+export function pasteLines(show, actIndex, copied, where, newId) {
+  const alive = copied.flatMap((line) => {
+    const group = show.groups.find((g) => g.id === line.groupId);
+    if (line.groupId ? !group : line.personId && !show.people.some((p) => p.id === line.personId)) return [];
+    return [{ ...line, ...(group && { memberIds: group.memberIds }) }];
+  });
+  if (alive.length === 0) return null;
+  let { items } = show.acts[actIndex];
+  let { after } = where;
+  const ids = [];
+  for (const { lines } of scriptRows(alive)) {
+    const added = lines.map((line) => ({ ...line, id: newId() }));
+    items = after === undefined ? mixed.insertItems(items, added, where.at).items : insertAfter(items, after, added);
+    after = added[0].id;
+    ids.push(...added.map((a) => a.id));
+  }
+  return { items, ids };
 }

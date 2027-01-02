@@ -3,7 +3,7 @@ import { hasOwnUndo, isCommand, isTextField } from "../model/common/keys.js";
 
 // 공연 화면의 단축키. off면(묻는 창이 떠 있으면) 받지 않는다. can...은 지금 그 일을 할 수 있는지
 // viewOnly면(무대만 보는 중이면) 재생과 넘기기, 끝내는 Esc만 받는다
-export function useShortcuts({ off, viewOnly, canCancel, canNudgeStarts, canNudgeItem, onUndo, onSave, onCancel, onNudgeStarts, onNudgeItem, onDelete, onSplit, onStep, onPlay }) {
+export function useShortcuts({ off, viewOnly, canCancel, canNudgeStarts, canNudgeItem, onUndo, onSave, onCancel, onNudgeStarts, onNudgeItem, onDelete, onSplit, onStep, onPlay, onCopy, onPaste }) {
   const pressing = useRef(false); // 그리거나 끄는 중에는 자판으로 고치지 않는다
   useEffect(() => {
     const down = (e) => { pressing.current = !e.target.closest?.("select"); }; // 고르는 목록이 뜨면 손을 뗀 것을 알 수 없다
@@ -42,6 +42,9 @@ export function useShortcuts({ off, viewOnly, canCancel, canNudgeStarts, canNudg
       } else if (e.key === "Escape" && !field?.value && !e.isComposing && canCancel) {
         field?.blur();
         onCancel();
+      } else if (free && isCommand(e) && !e.shiftKey && ["KeyC", "KeyV"].includes(e.code)) {
+        if (e.repeat || String(getSelection())) return; // 화면의 글자를 골랐으면 브라우저가 그 글자를 복사한다
+        if (e.code === "KeyC" ? onCopy() : onPaste()) e.preventDefault();
       } else if (free && isCommand(e) && arrow) {
         e.preventDefault(); // 맥의 ⌘+←는 앞 페이지로 돌아가는 키라서, 고른 배역이 없을 때도 막는다
         if (canNudgeStarts) onNudgeStarts(arrow, e.shiftKey ? 1 : 0.25);

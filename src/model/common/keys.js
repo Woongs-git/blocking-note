@@ -12,4 +12,4 @@ export const hasOwnUndo = ({ value, defaultValue, dataset }) => Boolean(value ||
 export const isCommand = (e) => e.metaKey || e.ctrlKey;
 
 // 화면에 적을 키 이름
-export const keyNames = (userAgent) => (/Mac/.test(userAgent) ? { command: "⌘", undo: "⌘Z", save: "⌘S" } : { command: "Ctrl", undo: "Ctrl+Z", save: "Ctrl+S" });
+export const keyNames = (userAgent) => (/Mac/.test(userAgent) ? { command: "⌘", undo: "⌘Z", save: "⌘S", copy: "⌘C", paste: "⌘V" } : { command: "Ctrl", undo: "Ctrl+Z", save: "Ctrl+S", copy: "Ctrl+C", paste: "Ctrl+V" });

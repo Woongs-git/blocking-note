@@ -171,16 +171,52 @@ export const removePeople = (show, ids) => ungroupSmall(ids.reduce(removePerson,
 
 // ── 장 ──
 
+// 장이 끝났을 때 있는 자리. 없는 배역이나 대도구면 undefined
+function endSpot(act, id, stage) {
+  if (!act.starts[id] && !act.setPieces.some((p) => p.id === id)) return undefined;
+  const { x, y } = positionAt(act, id, Infinity, stage);
+  return { x, y };
+}
+
 // 새 장은 마지막 장이 끝난 자리와 그 대도구로 시작한다
 export function addAct(show, id) {
   const last = show.acts.at(-1);
-  const starts = Object.fromEntries(show.people.map((p) => [p.id, positionAt(last, p.id, Infinity, show.stage)]));
-  const setPieces = last.setPieces.map((p) => {
-    const { x, y } = positionAt(last, p.id, Infinity, show.stage);
-    return { ...p, x, y };
-  });
+  const starts = Object.fromEntries(show.people.map((p) => [p.id, endSpot(last, p.id, show.stage)]));
+  const setPieces = last.setPieces.map((p) => ({ ...p, ...endSpot(last, p.id, show.stage) }));
   return { ...show, acts: [...show.acts, { id, starts, setPieces, items: [] }] };
 }
+
+// 배역과 대도구마다 시작 자리를 다시 정한다. fn: (id, 지금 자리) → 새 자리. 그대로 둘 것은 undefined
+function placeAll(act, fn) {
+  const starts = Object.fromEntries(Object.entries(act.starts).map(([id, spot]) => [id, fn(id, spot) ?? spot]));
+  return { ...act, starts, setPieces: act.setPieces.map((p) => ({ ...p, ...fn(p.id, p) })) };
+}
+const sameSpot = (a, b) => Boolean(a && b) && Math.hypot(a.x - b.x, a.y - b.y) < 0.01;
+
+// 앞 장을 고쳐서(before → after) 끝난 자리가 바뀌면, 거기서 시작하던 다음 장도 따라온다
+// 다음 장에서 직접 옮긴 것은 앞 장이 끝난 자리와 달라서 저절로 남는다
+export function joinActs(before, after) {
+  if (before.acts === after.acts) return after;
+  const acts = [...after.acts];
+  for (let i = 1; i < acts.length; i += 1) {
+    const at = before.acts.findIndex((act) => act.id === acts[i].id);
+    const old = before.acts[at - 1];
+    if (old?.id !== acts[i - 1].id || old === acts[i - 1]) continue; // 앞 장이 다른 장이 됐거나, 그대로다
+    acts[i] = placeAll(acts[i], (id, spot) => (sameSpot(spot, endSpot(old, id, before.stage)) ? endSpot(acts[i - 1], id, after.stage) : undefined));
+  }
+  return { ...after, acts };
+}
+
+// 이 장의 모두가 앞 장이 끝난 자리에서 시작하는지. 첫 장은 이을 것이 없다
+export function isJoined(show, index) {
+  const before = show.acts[index - 1];
+  const fits = (id, spot) => { const end = before && endSpot(before, id, show.stage); return !end || sameSpot(end, spot); };
+  const { starts, setPieces } = show.acts[index];
+  return Object.entries(starts).every(([id, spot]) => fits(id, spot)) && setPieces.every((p) => fits(p.id, p));
+}
+
+// 이 장의 모두를 앞 장이 끝난 자리에 세운다
+export const startFromBefore = (show, index) => editAct(show, index, (act) => placeAll(act, (id) => endSpot(show.acts[index - 1], id, show.stage)));
 
 export function removeAct(show, index) {
   return show.acts.length === 1 ? show : { ...show, acts: show.acts.filter((_, i) => i !== index) };
