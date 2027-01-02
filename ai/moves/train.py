@@ -68,11 +68,11 @@ def learn(tagger, optimizer, sentences):
 
 
 # %% 학습 | 바퀴마다 틀을 새로 채워서 같은 문장을 외우기 어렵다. 점검 점수가 10바퀴 동안 오르지 않으면 멈추고 가장 잘했던 때로 되돌린다.
-def train(moves, stills, words, seed, epochs=60, count=6000, show=False):
+def train(moves, stills, words, seed, epochs=60, count=6000, show=False, old=None):
     """(학습한 모델, 바퀴마다 점검 점수). 점검용은 늘 같은 문장이고 틀이 연습용과 겹치지 않는다."""
     torch.manual_seed(seed)
     rng = random.Random(seed)
-    (moves, moves_check), (stills, stills_check) = split(moves), split(stills)
+    (moves, moves_check), (stills, stills_check) = split(moves, old=old and old["moves"]), split(stills, old=old and old["stills"])
     check = examples(moves_check, stills_check, words, 1000, random.Random(0))
     vocab = Vocab.build([sentence["text"] for sentence in examples(moves, stills, words, count, random.Random(seed))])
     tagger = Tagger(vocab, MoveTagger(len(vocab)))

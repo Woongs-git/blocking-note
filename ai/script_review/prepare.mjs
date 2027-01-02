@@ -1,5 +1,5 @@
 // 옛 희곡의 글을 줄마다 { raw, text, name, label }로 바꾼다. 확실한 줄에만 정답(label)을 적는다
-// 실행: node ai/prepare.mjs  (ai/data/sources.json을 읽어 ai/data/works에 쓴다. 화면에는 개수만 나온다)
+// 실행: node ai/script_review/prepare.mjs  (ai/data/sources.json을 읽어 ai/data/works에 쓴다. 화면에는 개수만 나온다)
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -101,7 +101,7 @@ const counts = (lines) =>
 
 // 시험용 요즘 대본. ai/private/sources.json: { 별명: { start: 배역표 다음 줄, names } }. 화면에는 별명과 개수만 낸다
 function readPrivate() {
-  const at = (path) => new URL(`./private/${path}`, import.meta.url);
+  const at = (path) => new URL(`../private/${path}`, import.meta.url);
   for (const [id, { start, names, loose }] of Object.entries(JSON.parse(readFileSync(at("sources.json"), "utf8")))) {
     const source = clean(readFileSync(at(`raw/${id}.txt`))).split("\n").slice(start).join("\n");
     const labels = at(`labels/${id}.json`);
@@ -112,7 +112,7 @@ function readPrivate() {
 }
 
 function main() {
-  const at = (path) => new URL(`./data/${path}`, import.meta.url);
+  const at = (path) => new URL(`../data/${path}`, import.meta.url);
   const save = (work) => writeFileSync(at(`works/${work.title}.json`), JSON.stringify(work));
   rmSync(at("works"), { recursive: true, force: true }); // 빠진 작품의 옛 결과가 남지 않게
   mkdirSync(at("works"));

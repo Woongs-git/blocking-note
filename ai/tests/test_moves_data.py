@@ -45,3 +45,10 @@ def test_점검용_틀은_연습용에_없다():
     templates = [f"{i}번 틀" for i in range(50)]
     learn, check = split(templates)
     assert len(check) == 5 and sorted(learn + check) == sorted(templates)
+
+
+def test_틀을_더해도_지난번_점검용_틀은_점검용으로_남는다():
+    old, new = [f"{i}번 틀" for i in range(50)], [f"새 {i}번 틀" for i in range(20)]
+    (learn, check), (learn_all, check_all) = split(old), split(old + new, old=50)
+    assert check_all[:5] == check and learn_all[:45] == learn
+    assert check_all[5:] == ["새 4번 틀", "새 9번 틀", "새 14번 틀", "새 19번 틀"]  # 다섯에 하나라 유형마다 들어간다

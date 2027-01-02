@@ -1,11 +1,11 @@
-// PDF 대본을 앱과 같은 방법으로 글로 바꾼다. node ai/pdf.mjs <pdf> <txt> [printed]. printed면 손글씨를 잘못 읽은 글자를 뺀다. 화면에는 대본의 글을 내지 않는다
+// PDF 대본을 앱과 같은 방법으로 글로 바꾼다. node ai/script_review/pdf.mjs <pdf> <txt> [printed]. printed면 손글씨를 잘못 읽은 글자를 뺀다. 화면에는 대본의 글을 내지 않는다
 import { readFileSync, writeFileSync } from "node:fs";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { printedOnly } from "./printed.mjs";
-import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../src/model/script/pdfText.js";
+import { emptyPages, isUnreadable, joinPages, markCuts, pageLines } from "../../src/model/script/pdfText.js";
 
 const [from, to, mode] = process.argv.slice(2);
-const root = new URL("../node_modules/pdfjs-dist/", import.meta.url).pathname;
+const root = new URL("../../node_modules/pdfjs-dist/", import.meta.url).pathname;
 const pdf = await getDocument({ data: new Uint8Array(readFileSync(from)), cMapUrl: `${root}cmaps/`, cMapPacked: true, standardFontDataUrl: `${root}standard_fonts/`, verbosity: 0 }).promise;
 const read = [];
 for (let n = 1; n <= pdf.numPages; n++) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyLabels, clean, madeUpWorks, markedLines, toLines } from "../prepare.mjs";
+import { applyLabels, clean, madeUpWorks, markedLines, toLines } from "../script_review/prepare.mjs";
 
 const labels = (lines) => lines.map((l) => [l.name, l.label]);
 

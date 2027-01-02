@@ -5,13 +5,13 @@ from pathlib import Path
 
 import torch
 
-from moves.data import load
+from moves.data import OLD, load
 from moves.train import train
 
 if __name__ == "__main__":
     seed = int(sys.argv[1])
     torch.set_num_threads(2)  # 셋을 함께 돌려도 맥북이 버티게 한다
-    tagger, history = train(*load(), seed, show=True)
+    tagger, history = train(*load(), seed, show=True, old=OLD)
     folder = Path(__file__).parent / "models" / "블로킹"
     folder.mkdir(parents=True, exist_ok=True)
     tagger.save(folder / f"moves-{seed}.pt")

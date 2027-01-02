@@ -1,4 +1,4 @@
-"""규칙과 모델을 같은 시험지로 채점한다. uv run python -m moves.score [시험지.json, 없으면 said-2.json]"""
+"""규칙과 모델을 같은 시험지로 채점한다. uv run python -m moves.score [시험지.json, 없으면 said-4.json]"""
 
 import json
 import re
@@ -9,7 +9,7 @@ from pathlib import Path
 from moves.data import LABELS
 
 HERE = Path(__file__).parent
-NOW = "0.4"  # 채점하는 블로킹의 버전
+NOW = "0.5"  # 채점하는 블로킹의 버전
 SURE = 0.7  # 투표의 확신이 이보다 낮으면 길을 보이지 않는다. 시험지를 열기 전에 점검용으로 정했다
 
 
@@ -73,7 +73,7 @@ def answers(texts):
 
 
 if __name__ == "__main__":
-    texts, gold = sheet(HERE.parent / "private" / "moves" / (sys.argv[1] if len(sys.argv) > 1 else "said-2.json"))
+    texts, gold = sheet(HERE.parent / "private" / "moves" / (sys.argv[1] if len(sys.argv) > 1 else "said-4.json"))
     for name, found in answers(texts).items():
         for title, guess in [(name, [spans for spans, _ in found])] + ([(f"{name}, 확신 {SURE} 이상", [spans if sure >= SURE else [] for spans, sure in found])] if name == "투표" else []):
             got = score(gold, guess)

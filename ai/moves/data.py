@@ -11,6 +11,7 @@ from pathlib import Path
 
 LABELS = {"누": "who", "출": "from", "도": "to", "곁": "beside", "거": "far", "빠": "pace"}
 PART = re.compile(r"\{([^:{}]*):([^{}]*)\}|\(([^/()]+)/([^/()]+)\)")
+OLD = {"moves": 364, "stills": 163}  # 0.4의 틀 수. 그 뒤에 더한 틀은 파일의 끝에 적는다
 FOLDER = Path(__file__).parent.parent / "data" / "moves"
 
 
@@ -71,9 +72,11 @@ def examples(moves, stills, words, count, rng):
     return [fill(rng.choice(stills if rng.random() < 1 / 3 else moves), words, rng) for _ in range(count)]
 
 
-def split(templates, seed=1):
-    """(연습용, 점검용). 문장이 아니라 틀째로 10%를 뗀다. 같은 틀이 양쪽에 있으면 점수가 부풀려진다."""
-    picked = set(random.Random(seed).sample(range(len(templates)), len(templates) // 10))
+def split(templates, seed=1, old=None):
+    """(연습용, 점검용). 문장이 아니라 틀째로 10%를 뗀다. 같은 틀이 양쪽에 있으면 점수가 부풀려진다.
+    old: 지난 버전의 틀 수. 앞의 old개는 지난번과 똑같이 나누고, 더한 틀은 다섯에 하나를 뗀다. 지난 모델이 연습한 틀이 점검용에 섞이지 않는다."""
+    old = len(templates) if old is None else old
+    picked = set(random.Random(seed).sample(range(old), old // 10)) | set(range(old + 4, len(templates), 5))
     return [t for i, t in enumerate(templates) if i not in picked], [t for i, t in enumerate(templates) if i in picked]
 
 

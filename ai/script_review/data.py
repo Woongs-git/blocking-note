@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 LABELS = ["speech", "direction", "cue"]
-RULE = Path(__file__).parent.parent / "rule.mjs"
+RULE = Path(__file__).parent / "rule.mjs"
 
 
 def load(path):

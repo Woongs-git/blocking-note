@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { printedOnly } from "../printed.mjs";
+import { printedOnly } from "../script_review/printed.mjs";
 
 const item = (str, wide, tall = wide) => ({ str, height: tall, transform: [wide, 0, 0, tall, 0, 0] });
 

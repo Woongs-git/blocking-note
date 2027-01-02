@@ -1,4 +1,4 @@
-// 규칙으로 말을 읽는다. 모델과 견주는 상대이고, 모델 파일을 못 읽을 때 대신 쓴다. 글은 names.js가 이름을 가린 것이다
+// 규칙으로 말을 읽는다. 모델과 견주는 상대다. 글은 names.mjs가 이름을 가린 것이다
 // 답: [{ label, start, end }]. label은 who, from, to, beside, far, pace. 이동이 아니면 빈 배열
 
 const NAMED = "[\uE000-\uE003]";

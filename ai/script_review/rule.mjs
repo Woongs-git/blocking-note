@@ -1,6 +1,6 @@
 // Python이 앱의 규칙을 부르는 창구. 표준 입력 { lines, names } → 표준 출력 [{ kind, name, row }]
 import { text } from "node:stream/consumers";
-import { traceLines } from "../src/model/script/trace.js";
+import { traceLines } from "../../src/model/script/trace.js";
 
 try {
   const { lines, names } = JSON.parse(await text(process.stdin));
